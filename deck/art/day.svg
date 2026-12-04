@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Three Watches · day wallpaper. Drawn for the station by Claude; Jarvis may repaint it via the paint locker. Palette: Flexoki by Steph Ango (MIT). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1280 720">
+<rect width="1280" height="720" fill="#F2F0E5"/>
+<defs>
+<filter id="wd-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter>
+</defs>
+<rect x="0" y="0" width="1280" height="720" filter="url(#wd-grain)" opacity="0.06"></rect>
+
+<rect x="672" y="56" width="576" height="640" fill="none" stroke="#100F0F" stroke-opacity="0.5" stroke-width="1.2"></rect>
+<rect x="678" y="62" width="564" height="628" fill="none" stroke="#100F0F" stroke-opacity="0.22" stroke-width="1"></rect>
+
+<g transform="translate(712 96) scale(0.75)" fill="none" stroke="#100F0F" stroke-opacity="0.5" stroke-width="1.2">
+<circle cx="0" cy="0" r="22"></circle>
+<circle cx="0" cy="0" r="14"></circle>
+<polygon points="9,0 4.5,7.8 -4.5,7.8 -9,0 -4.5,-7.8 4.5,-7.8"></polygon>
+<path d="M9 0 L14 0 M4.5 7.8 L7 12.1 M-4.5 7.8 L-7 12.1 M-9 0 L-14 0 M-4.5 -7.8 L-7 -12.1 M4.5 -7.8 L7 -12.1"></path>
+<path d="M22 0 L32 0 M20.3 8.4 L29.6 12.3 M15.6 15.6 L22.6 22.6 M8.4 20.3 L12.3 29.6 M0 22 L0 32 M-8.4 20.3 L-12.3 29.6 M-15.6 15.6 L-22.6 22.6 M-20.3 8.4 L-29.6 12.3 M-22 0 L-32 0 M-20.3 -8.4 L-29.6 -12.3 M-15.6 -15.6 L-22.6 -22.6 M-8.4 -20.3 L-12.3 -29.6 M0 -22 L0 -32 M8.4 -20.3 L12.3 -29.6 M15.6 -15.6 L22.6 -22.6 M20.3 -8.4 L29.6 -12.3"></path>
+</g>
+<g transform="translate(1208 96) scale(0.75)" fill="none" stroke="#100F0F" stroke-opacity="0.5" stroke-width="1.2">
+<circle cx="0" cy="0" r="22"></circle>
+<circle cx="0" cy="0" r="14"></circle>
+<polygon points="9,0 4.5,7.8 -4.5,7.8 -9,0 -4.5,-7.8 4.5,-7.8"></polygon>
+<path d="M9 0 L14 0 M4.5 7.8 L7 12.1 M-4.5 7.8 L-7 12.1 M-9 0 L-14 0 M-4.5 -7.8 L-7 -12.1 M4.5 -7.8 L7 -12.1"></path>
+<path d="M22 0 L32 0 M20.3 8.4 L29.6 12.3 M15.6 15.6 L22.6 22.6 M8.4 20.3 L12.3 29.6 M0 22 L0 32 M-8.4 20.3 L-12.3 29.6 M-15.6 15.6 L-22.6 22.6 M-20.3 8.4 L-29.6 12.3 M-22 0 L-32 0 M-20.3 -8.4 L-29.6 -12.3 M-15.6 -15.6 L-22.6 -22.6 M-8.4 -20.3 L-12.3 -29.6 M0 -22 L0 -32 M8.4 -20.3 L12.3 -29.6 M15.6 -15.6 L22.6 -22.6 M20.3 -8.4 L29.6 -12.3"></path>
+</g>
+
+<g transform="translate(960 628) scale(1.3)">
+<path d="M-115 0 L115 0" fill="none" stroke="#100F0F" stroke-opacity="0.45" stroke-width="1"></path>
+<path d="M-100 0 l-6 7 M-80 0 l-6 7 M-60 0 l-6 7 M-40 0 l-6 7 M-20 0 l-6 7 M0 0 l-6 7 M20 0 l-6 7 M40 0 l-6 7 M60 0 l-6 7 M80 0 l-6 7 M100 0 l-6 7" fill="none" stroke="#100F0F" stroke-opacity="0.2" stroke-width="0.8"></path>
+<g stroke="#100F0F" stroke-opacity="0.45" stroke-width="0.7" stroke-linejoin="round">
+<path transform="translate(-52 -3) rotate(8) scale(0.8)" d="M0 0 C6 -7 18 -7 24 0 C18 7 6 7 0 0 Z" fill="#BC5215" fill-opacity="0.5"></path>
+<path transform="translate(-20 -2) rotate(-16) scale(0.8)" d="M0 0 C6 -7 18 -7 24 0 C18 7 6 7 0 0 Z" fill="#AD8301" fill-opacity="0.5"></path>
+<path transform="translate(44 -3) rotate(170) scale(0.8)" d="M0 0 C6 -7 18 -7 24 0 C18 7 6 7 0 0 Z" fill="#9D4310" fill-opacity="0.5"></path>
+</g>
+<path d="M0 0 C-6 -60 12 -120 0 -180 S-12 -280 6 -360" fill="none" stroke="#100F0F" stroke-opacity="0.8" stroke-width="2.2" stroke-linecap="round"></path>
+<g fill="none" stroke="#100F0F" stroke-opacity="0.65" stroke-width="1.4" stroke-linecap="round">
+<path d="M-1 -60 C-25 -66 -50 -84 -70 -116"></path>
+<path d="M3 -100 C28 -108 55 -128 72 -160"></path>
+<path d="M2 -161 C-24 -170 -48 -192 -64 -222"></path>
+<path d="M-6 -214 C20 -222 46 -242 62 -272"></path>
+<path d="M-7 -280 C-24 -290 -38 -306 -48 -330"></path>
+</g>
+<g fill="#FFFCF0" stroke="#100F0F" stroke-opacity="0.35" stroke-width="0.8">
+<ellipse cx="-70" cy="-119" rx="7" ry="3"></ellipse>
+<ellipse cx="-64" cy="-225" rx="7" ry="3"></ellipse>
+<ellipse cx="6" cy="-363" rx="6" ry="3"></ellipse>
+</g>
+<g stroke="#100F0F" stroke-opacity="0.5" stroke-width="0.9" stroke-linejoin="round">
+<path transform="translate(62 -272) rotate(-62)" d="M0 0 C6 -7 18 -7 24 0 C18 7 6 7 0 0 Z" fill="#BC5215" fill-opacity="0.75"></path>
+<path transform="translate(-48 -330) rotate(-113)" d="M0 0 C6 -7 18 -7 24 0 C18 7 6 7 0 0 Z" fill="#AD8301" fill-opacity="0.75"></path>
+</g>
+<g fill="none" stroke="#100F0F" stroke-opacity="0.4" stroke-width="0.6" stroke-linecap="round">
+<path transform="translate(62 -272) rotate(-62)" d="M3 0 L21 0"></path>
+<path transform="translate(-48 -330) rotate(-113)" d="M3 0 L21 0"></path>
+</g>
+<g transform="translate(72 -160)"><path class="wd-fall" d="M0 0 C6 -7 18 -7 24 0 C18 7 6 7 0 0 Z" fill="#9D4310" fill-opacity="0.8" stroke="#100F0F" stroke-opacity="0.45" stroke-width="0.8"></path></g>
+<g fill="none" stroke="#AF3029" stroke-width="1.4"><circle cx="4" cy="-126" r="5"></circle><circle cx="-8" cy="-254" r="5"></circle></g>
+<g fill="#AF3029"><circle cx="4" cy="-126" r="1.8"></circle><circle cx="-8" cy="-254" r="1.8"></circle></g>
+<g fill="#FFFCF0" stroke="#100F0F" stroke-opacity="0.3" stroke-width="0.6">
+<circle class="wd-snow" cx="-80" cy="-372" r="2.1" style="animation-delay: 0s"></circle>
+<circle class="wd-snow" cx="-28" cy="-390" r="1.8" style="animation-delay: -2.4s"></circle>
+<circle class="wd-snow" cx="24" cy="-360" r="2.2" style="animation-delay: -4.8s"></circle>
+<circle class="wd-snow" cx="58" cy="-384" r="1.9" style="animation-delay: -7.2s"></circle>
+<circle class="wd-snow" cx="96" cy="-350" r="2" style="animation-delay: -9.6s"></circle>
+</g>
+</g>
+
+<g fill="none" stroke="#100F0F" stroke-opacity="0.25" stroke-width="1">
+<path d="M958 461 L942 450"></path>
+<path d="M942 300 L916 306"></path>
+<path d="M1058 250 L1080 244"></path>
+<path d="M882 172 L866 168"></path>
+<path d="M1060 418 L1084 410"></path>
+</g>
+<g fill="#575653" style="font-family: 'Literata', Georgia, serif; font-style: italic; font-size: 12.5px">
+
+
+
+
+
+
+</g>
+<g text-anchor="middle">
+
+
+<text x="960" y="658" fill="#575653" style="font-family: 'Literata', Georgia, serif; font-style: italic; font-size: 12.5px">fallen leaves are archived, not deleted</text>
+<text x="960" y="680" fill="#575653" style="font-family: 'Literata', Georgia, serif; font-style: italic; font-size: 11.5px">after Haeckel, Kunstformen der Natur, 1904 · drawn for the station</text>
+</g>
+</svg>

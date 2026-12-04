@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Three Watches · night wallpaper. Drawn for the station by Claude; Jarvis may repaint it via the paint locker. Palette: Flexoki by Steph Ango (MIT). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1280 720">
+<rect width="1280" height="720" fill="#100F0F"/>
+<g fill="#CECDC3" fill-opacity="0.32">
+<circle cx="652" cy="58" r="1"></circle><circle cx="708" cy="120" r="0.8"></circle><circle cx="760" cy="70" r="1.1"></circle><circle cx="820" cy="104" r="0.9"></circle><circle cx="876" cy="58" r="1"></circle><circle cx="930" cy="96" r="0.8"></circle><circle cx="996" cy="70" r="1.2"></circle><circle cx="1022" cy="128" r="0.9"></circle><circle cx="1264" cy="150" r="1"></circle><circle cx="1238" cy="214" r="0.8"></circle><circle cx="1270" cy="310" r="1.1"></circle><circle cx="1230" cy="372" r="0.9"></circle><circle cx="1262" cy="476" r="1"></circle><circle cx="1240" cy="566" r="0.8"></circle><circle cx="1272" cy="612" r="1"></circle><circle cx="1170" cy="706" r="0.9"></circle><circle cx="1090" cy="700" r="1.1"></circle><circle cx="1010" cy="712" r="0.8"></circle><circle cx="930" cy="700" r="1"></circle><circle cx="850" cy="712" r="0.9"></circle><circle cx="770" cy="702" r="0.8"></circle><circle cx="690" cy="694" r="1.1"></circle><circle cx="650" cy="610" r="0.9"></circle><circle cx="664" cy="500" r="1"></circle><circle cx="648" cy="404" r="0.8"></circle><circle cx="672" cy="300" r="1"></circle><circle cx="690" cy="214" r="0.9"></circle><circle cx="780" cy="330" r="0.8"></circle><circle cx="840" cy="440" r="1"></circle><circle cx="900" cy="290" r="0.9"></circle><circle cx="1000" cy="340" r="0.8"></circle><circle cx="1090" cy="520" r="1"></circle><circle cx="1000" cy="580" r="0.9"></circle><circle cx="860" cy="590" r="0.8"></circle><circle cx="760" cy="500" r="1"></circle><circle cx="1150" cy="330" r="0.9"></circle><circle cx="1110" cy="610" r="0.8"></circle><circle cx="22" cy="120" r="0.9"></circle><circle cx="40" cy="300" r="1"></circle><circle cx="18" cy="460" r="0.8"></circle><circle cx="44" cy="600" r="1"></circle><circle cx="300" cy="56" r="0.9"></circle><circle cx="420" cy="50" r="0.8"></circle><circle cx="560" cy="64" r="1"></circle><circle cx="600" cy="700" r="0.9"></circle><circle cx="520" cy="690" r="0.8"></circle>
+</g>
+<g fill="#CECDC3">
+<circle class="wn-tw" cx="724" cy="256" r="1.4" style="animation-delay: -0.6s"></circle>
+<circle class="wn-tw" cx="1196" cy="500" r="1.4" style="animation-delay: -2.1s"></circle>
+<circle class="wn-tw" cx="676" cy="604" r="1.3" style="animation-delay: -3.3s"></circle>
+<circle class="wn-tw" cx="1160" cy="200" r="1.3" style="animation-delay: -1.4s"></circle>
+<circle class="wn-tw" cx="904" cy="660" r="1.2" style="animation-delay: -4.2s"></circle>
+<circle class="wn-tw" cx="1244" cy="420" r="1.3" style="animation-delay: -2.8s"></circle>
+</g>
+
+<g transform="translate(944 400) scale(0.9) translate(-880 -392)">
+<g fill="none" stroke="#CECDC3" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="2 5">
+<circle cx="880" cy="392" r="100"></circle>
+<circle cx="880" cy="392" r="200"></circle>
+</g>
+<path d="M980 392 L1160 392 M966.6 442 L1122.5 532 M930 478.6 L1020 634.5 M880 492 L880 672 M830 478.6 L740 634.5 M793.4 442 L637.5 532 M780 392 L600 392 M793.4 342 L637.5 252 M830 305.4 L740 149.5 M880 292 L880 112 M930 305.4 L1020 149.5 M966.6 342 L1122.5 252" fill="none" stroke="#CECDC3" stroke-opacity="0.1" stroke-width="1" stroke-dasharray="2 6"></path>
+<g fill="none" stroke="#CECDC3" stroke-opacity="0.32" stroke-width="1">
+<circle cx="880" cy="392" r="280"></circle>
+<circle cx="880" cy="392" r="288"></circle>
+</g>
+<path d="M1160 392 L1176 392 M1122.5 532 L1136.3 540 M1020 634.5 L1028 648.3 M880 672 L880 688 M740 634.5 L732 648.3 M637.5 532 L623.7 540 M600 392 L584 392 M637.5 252 L623.7 244 M740 149.5 L732 135.7 M880 112 L880 96 M1020 149.5 L1028 135.7 M1122.5 252 L1136.3 244" fill="none" stroke="#CECDC3" stroke-opacity="0.45" stroke-width="1.2"></path>
+<path d="M1155.7 440.6 L1162.6 441.8 M1143.1 487.8 L1149.7 490.2 M1094.5 572 L1099.8 576.5 M1060 606.5 L1064.5 611.8 M975.8 655.1 L978.2 661.7 M928.6 667.7 L929.8 674.6 M831.4 667.7 L830.2 674.6 M784.2 655.1 L781.8 661.7 M700 606.5 L695.5 611.8 M665.5 572 L660.2 576.5 M616.9 487.8 L610.3 490.2 M604.3 440.6 L597.4 441.8 M604.3 343.4 L597.4 342.2 M616.9 296.2 L610.3 293.8 M665.5 212 L660.2 207.5 M700 177.5 L695.5 172.2 M784.2 128.9 L781.8 122.3 M831.4 116.3 L830.2 109.4 M928.6 116.3 L929.8 109.4 M975.8 128.9 L978.2 122.3 M1060 177.5 L1064.5 172.2 M1094.5 212 L1099.8 207.5 M1143.1 296.2 L1149.7 293.8 M1155.7 343.4 L1162.6 342.2" fill="none" stroke="#CECDC3" stroke-opacity="0.3" stroke-width="1"></path>
+<g fill="#CECDC3" fill-opacity="0.5" text-anchor="middle" style="font-family: 'DM Mono', ui-monospace, monospace; font-size: 10px">
+<text x="1188" y="395">0h</text>
+<text x="1145" y="548">2h</text>
+<text x="1033" y="660">4h</text>
+<text x="880" y="703">6h</text>
+<text x="727" y="660">8h</text>
+<text x="615" y="548">10h</text>
+<text x="572" y="395">12h</text>
+<text x="615" y="242">14h</text>
+<text x="727" y="130">16h</text>
+<text x="880" y="89">18h</text>
+<text x="1033" y="130">20h</text>
+<text x="1145" y="242">22h</text>
+</g>
+<path d="M880 100 L880 684" fill="none" stroke="#4385BE" stroke-opacity="0.5" stroke-width="1" stroke-dasharray="3 5"></path>
+
+<path d="M600 448 C700 388 800 336 900 342 S1080 398 1160 378" fill="none" stroke="#D0A215" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="5 4"></path>
+<text x="1096" y="372" fill="#D0A215" fill-opacity="0.85" style="font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 13px">ecliptic</text>
+<g fill="none" stroke="#CECDC3" stroke-opacity="0.42" stroke-width="1">
+<path d="M720 300 L768 258 L834 282 L858 352 L902 418"></path>
+<path d="M960 250 L1008 300 L1062 252"></path>
+<path d="M930 472 L992 528 L1056 470"></path>
+</g>
+<g fill="#CECDC3">
+<path transform="translate(720 300) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(768 258) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(834 282) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(858 352) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(960 250) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(1008 300) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(1062 252) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(930 472) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(992 528) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(1056 470) scale(0.8)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+</g>
+<circle class="wn-halo" cx="902" cy="418" r="10" fill="none" stroke="#DFB431" stroke-width="1.2"></circle>
+<path class="wn-pulse" transform="translate(902 418) scale(1.3)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z" fill="#DFB431"></path>
+<g fill="#DA702C" fill-opacity="0.6">
+<path transform="translate(812 520) scale(0.75)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+<path transform="translate(1100 404) scale(0.75)" d="M0 -8 L1.8 -1.8 L8 0 L1.8 1.8 L0 8 L-1.8 1.8 L-8 0 L-1.8 -1.8 Z"></path>
+</g>
+<g fill="none" stroke="#DA702C" stroke-opacity="0.65" stroke-width="1">
+<circle cx="812" cy="520" r="9"></circle>
+<circle cx="1100" cy="404" r="9"></circle>
+</g>
+<g fill="#CECDC3" fill-opacity="0.65" style="font-family: 'DM Mono', ui-monospace, monospace; font-size: 10px">
+
+
+
+
+
+
+
+
+
+
+</g>
+
+<g fill="#D0A215" style="font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 17px">
+<text x="690" y="236">Custos</text>
+<text x="1078" y="290">Memoria</text>
+<text x="984" y="566">Potentia</text>
+</g>
+<g fill="#878580" style="font-family: 'Literata', Georgia, serif; font-style: italic; font-size: 10.5px">
+<text x="690" y="250">security</text>
+<text x="1078" y="304">memory</text>
+<text x="984" y="580">power</text>
+</g>
+<g fill="#DA702C" style="font-family: 'Literata', Georgia, serif; font-style: italic; font-size: 11px">
+
+
+</g>
+</g>
+
+<g transform="translate(1210 652) scale(0.6) translate(-510 -170)">
+<circle cx="510" cy="170" r="34" fill="none" stroke="#CECDC3" stroke-opacity="0.28" stroke-width="1.6"></circle>
+<path d="M510 126 L510 214 M466 170 L554 170" fill="none" stroke="#D0A215" stroke-opacity="0.45" stroke-width="1.6"></path>
+<polygon points="510,126 512.3,164.5 527,153 515.5,167.7 554,170 515.5,172.3 527,187 512.3,175.5 510,214 507.7,175.5 493,187 504.5,172.3 466,170 504.5,167.7 493,153 507.7,164.5" fill="#D0A215" fill-opacity="0.18" stroke="#D0A215" stroke-opacity="0.75" stroke-width="1.6"></polygon>
+<text x="510" y="118" text-anchor="middle" fill="#D0A215" style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 18px; font-weight: 600">N</text>
+</g>
+
+<rect x="1054" y="52" width="196" height="70" rx="4" fill="#100F0F" stroke="#D0A215" stroke-opacity="0.7" stroke-width="1"></rect>
+<rect x="1059" y="57" width="186" height="60" rx="2" fill="none" stroke="#CECDC3" stroke-opacity="0.22" stroke-width="1"></rect>
+<path d="M1054 83 L1058 87 L1054 91 L1050 87 Z M1250 83 L1254 87 L1250 91 L1246 87 Z" fill="#D0A215" fill-opacity="0.85"></path>
+<text x="1152" y="83" text-anchor="middle" fill="#E6E4D9" style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 19px; font-weight: 600; letter-spacing: 0.04em">Atlas of the Station</text>
+
+
+</svg>

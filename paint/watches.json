@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "night_starts": "23:00",
+  "evening_offset_minutes": -30,
+  "fallback_times": { "day": "07:00", "evening": "17:30" },
+  "watches": {
+    "day": {
+      "dark": false,
+      "label": "DAY WATCH",
+      "greeting": "Fair winds, Captain.",
+      "wallpaper": "day",
+      "colors": {
+        "bg": "#F2F0E5",
+        "surface": "#FFFCF0",
+        "fg": "#100F0F",
+        "muted": "#6F6E69",
+        "accent": "#1C6C66",
+        "warn": "#AF3029",
+        "ok": "#66800B",
+        "ring": "#100F0F",
+        "glow": "#100F0F",
+        "backdrop": "#DAD8CE"
+      },
+      "glow": { "alpha": 0.16, "softness": 24, "spread": 2 }
+    },
+    "evening": {
+      "dark": true,
+      "label": "EVENING WATCH",
+      "greeting": "Welcome back, Captain.",
+      "wallpaper": "evening",
+      "colors": {
+        "bg": "#100F0F",
+        "surface": "#1C1B1A",
+        "fg": "#CECDC3",
+        "muted": "#878580",
+        "accent": "#D0A215",
+        "warn": "#D14D41",
+        "ok": "#879A39",
+        "ring": "#DFB431",
+        "glow": "#D0A215",
+        "backdrop": "#1C1B1A"
+      },
+      "glow": { "alpha": 0.34, "softness": 44, "spread": 6 }
+    },
+    "night": {
+      "dark": true,
+      "label": "NIGHT WATCH",
+      "greeting": "Quiet seas, Captain.",
+      "wallpaper": "night",
+      "colors": {
+        "bg": "#100F0F",
+        "surface": "#1C1B1A",
+        "fg": "#CECDC3",
+        "muted": "#878580",
+        "accent": "#4385BE",
+        "warn": "#D14D41",
+        "ok": "#879A39",
+        "ring": "#4385BE",
+        "glow": "#4385BE",
+        "backdrop": "#101A24"
+      },
+      "glow": { "alpha": 0.22, "softness": 36, "spread": 4 }
+    }
+  }
+}

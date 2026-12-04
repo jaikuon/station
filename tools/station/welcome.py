@@ -1,0 +1,365 @@
+"""`station welcome`: the first-boot wizard.
+
+Runs as Javi in a terminal, opens by itself at the first login, and can be run
+again anytime: finished steps are skipped. Each step says what it's for.
+"""
+
+from __future__ import annotations
+
+import getpass
+import json
+import os
+import subprocess
+import sys
+import textwrap
+import time
+import urllib.parse
+from pathlib import Path
+
+from . import common as c
+
+STATE = Path.home() / ".local" / "state" / "station" / "welcome.json"
+SOCKET = "/run/jarvis/tmux.sock"
+SW = "/run/current-system/sw/bin"
+DISCORD_ENV = "/var/lib/jarvis/.claude/channels/discord/.env"
+STEPS = ["location", "tailscale", "github", "claude", "discord", "selftest", "rulebook"]
+
+
+def say(text: str = "") -> None:
+    print(textwrap.dedent(text).strip("\n"))
+
+
+def ask(prompt: str, default: str = "") -> str:
+    try:
+        value = input(f"{prompt} " + (f"[{default}] " if default else "")).strip()
+    except EOFError:
+        value = ""
+    return value or default
+
+
+def yes(prompt: str) -> bool:
+    return ask(prompt + " (y/n)").lower().startswith("y")
+
+
+def pause(prompt: str = "Press Enter when that's done.") -> None:
+    ask(prompt)
+
+
+def sh(cmd: list[str], **kw) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, text=True, **kw)
+
+
+def load() -> dict:
+    return c.read_json(STATE, {}) or {}
+
+
+def mark(state: dict, step: str) -> None:
+    state.setdefault("done", [])
+    if step not in state["done"]:
+        state["done"].append(step)
+    c.write_json(STATE, state)
+
+
+def header(n: int, title: str) -> None:
+    print()
+    print(f"── {n} of {len(STEPS)} · {title} " + "─" * max(4, 50 - len(title)))
+
+
+# --- steps --------------------------------------------------------------------
+
+
+def step_location(state: dict) -> bool:
+    say(
+        """
+        The desktop changes with the time of day: day, evening and night watch.
+        To follow real sunrise and sunset it needs a rough location. It stays on
+        this laptop and is never put in the GitHub repo.
+        """
+    )
+    city = ask("Which town or city are you near? (Enter to skip and use fixed times)")
+    if not city:
+        return True
+    url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode(
+        {"name": city, "count": 5, "language": "en", "format": "json"}
+    )
+    proc = sh(["curl", "-fsSL", "--max-time", "20", url], capture_output=True)
+    results = []
+    if proc.returncode == 0:
+        try:
+            results = json.loads(proc.stdout).get("results", []) or []
+        except json.JSONDecodeError:
+            results = []
+    if not results:
+        say("I couldn't look that up. You can run `station welcome` later to try again.")
+        return False
+    for i, r in enumerate(results, 1):
+        print(f"  {i}. {r.get('name')}, {r.get('admin1', '')}, {r.get('country', '')}")
+    pick = ask("Which one? (number)", "1")
+    try:
+        r = results[int(pick) - 1]
+    except (ValueError, IndexError):
+        return False
+    loc = {"name": r.get("name"), "lat": round(float(r["latitude"]), 2), "lon": round(float(r["longitude"]), 2)}
+    c.write_json(Path.home() / ".config" / "station" / "location.json", loc, mode=0o600)
+    sh(["systemctl", "--user", "start", "station-watch.service"])
+    say(f"Saved. Watches will follow the sun over {loc['name']}.")
+    return True
+
+
+def step_tailscale(state: dict) -> bool:
+    say(
+        """
+        Tailscale lets your phone reach the station from anywhere, privately.
+        A link will appear: open it on your phone and approve the laptop.
+        """
+    )
+    proc = sh(["sudo", f"{SW}/tailscale", "up", "--ssh", "--hostname=station"])
+    if proc.returncode != 0:
+        say("That didn't finish. Run `station welcome` again to retry.")
+        return False
+    ip = sh(["tailscale", "ip", "-4"], capture_output=True).stdout.strip()
+    say(
+        f"""
+        Done. The station's Tailscale address is {ip or '(not shown yet)'}.
+        Remote logins (Tailscale SSH) ask you to sign in again in the browser,
+        so a stolen device alone can't get in.
+        """
+    )
+    return True
+
+
+def courier_key() -> str:
+    proc = sh(["sudo", f"{SW}/cat", "/var/lib/courier/.ssh/id_ed25519.pub"], capture_output=True)
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def step_github(state: dict) -> bool:
+    cfg = c.repo_config()
+    web = c.repo_urls(cfg)["web"]
+    key = courier_key()
+    if not key:
+        say("The courier's key isn't ready yet. Wait a minute and run `station welcome` again.")
+        return False
+    say(
+        f"""
+        The station keeps its whole setup in your GitHub repo, {web}.
+        Its courier needs permission to deliver proposals there. You'll paste
+        one key into the repo's settings. It only works for this one repo.
+
+          1. Open: {web}/settings/keys/new
+          2. Title: station courier
+          3. Key: paste this line
+
+        {key}
+
+          4. Tick "Allow write access", then press "Add key".
+        """
+    )
+    pause()
+    say("Sending the first watch: this laptop's disk details and pinned versions...")
+    proc = sh(["sudo", f"{SW}/station", "propose", "--repo", str(c.REPO_DIR), "--first-watch"])
+    if proc.returncode != 0:
+        say("The courier couldn't deliver it. Check the key has write access, then run `station welcome` again.")
+        return False
+    say(
+        f"""
+        Delivered. Last GitHub step: protect main, so nothing reaches the station
+        without your merge and a passing check.
+
+          1. Open: {web}/settings/rules/new?target=branch
+          2. Name: protect main. Enforcement: Active.
+          3. Target branches: Add target > Include default branch.
+          4. Tick: Restrict deletions, Block force pushes,
+             Require a pull request before merging (required approvals: 0),
+             Require status checks to pass > Add checks > type "checks".
+          5. Leave the bypass list empty. Press Create.
+
+        (Or import docs/ruleset.json from the repo on the Rulesets page.)
+        """
+    )
+    pause()
+    return True
+
+
+def step_claude(state: dict) -> bool:
+    say(
+        """
+        Now Jarvis needs its own Claude login (your Claude account, but its own
+        session in its own cabin). Claude Code will open below:
+
+          - pick any text style
+          - choose your Claude account (subscription) and sign in; it shows a
+            link, open it, then paste the code back
+          - say yes to trusting the folder, and accept the "bypass permissions"
+            warning: Jarvis's limits come from the operating system walls instead
+          - when you see the prompt box, type /exit
+        """
+    )
+    pause("Press Enter to start Claude Code as Jarvis.")
+    sh(
+        [
+            "sudo", "-u", "jarvis", "-H", f"{SW}/bash", "-c",
+            f"cd /var/lib/jarvis/work && {SW}/claude --settings /etc/station/jarvis-settings.json --permission-mode bypassPermissions",
+        ]
+    )
+    say("Installing the Discord connection for Jarvis...")
+    install = ["sudo", "-u", "jarvis", "-H", f"{SW}/claude", "plugin", "install", "discord@claude-plugins-official"]
+    if sh(install).returncode != 0:
+        sh(["sudo", "-u", "jarvis", "-H", f"{SW}/claude", "plugin", "marketplace", "add", "anthropics/claude-plugins-official"])
+        if sh(install).returncode != 0:
+            say("The Discord plugin didn't install. Run `station welcome` again in a minute.")
+            return False
+    return yes("Did the Claude sign-in work?")
+
+
+def step_discord(state: dict) -> bool:
+    say(
+        """
+        Jarvis talks to you through a Discord bot that only you can message.
+
+          1. Open https://discord.com/developers/applications > New Application,
+             name it Jarvis.
+          2. Bot (left menu): turn on "Message Content Intent", save, then
+             Reset Token and copy the token.
+          3. OAuth2 > URL Generator: tick "bot", then View Channels, Send Messages,
+             Send Messages in Threads, Create Public Threads, Read Message History,
+             Attach Files, Add Reactions. Open the link at the bottom and add the
+             bot to your server (make a private one first if you need to).
+        """
+    )
+    token = getpass.getpass("Paste the bot token (it stays hidden): ").strip()
+    if len(token) < 50 or any(ch.isspace() for ch in token):
+        say("That doesn't look like a bot token. Run `station welcome` again to retry.")
+        return False
+    proc = sh(
+        ["sudo", f"{SW}/install", "-o", "jarvis", "-g", "jarvis", "-m", "600", "/dev/stdin", DISCORD_ENV],
+        input=f"DISCORD_BOT_TOKEN={token}\n",
+    )
+    del token
+    if proc.returncode != 0:
+        return False
+    sh(["sudo", f"{SW}/systemctl", "restart", "jarvis.service"])
+    say("Jarvis is starting (about 20 seconds)...")
+    time.sleep(20)
+    say("Now DM your bot on Discord (say hi). It answers with a pairing code.")
+    code = ask("Type the pairing code here:")
+    if not code.isalnum():
+        say("That code doesn't look right. Run `station welcome` again to retry.")
+        return False
+    for line in (f"/discord:access pair {code}", "/discord:access policy allowlist"):
+        sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "-l", line])
+        sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "Enter"])
+        time.sleep(4)
+    return yes("Send the bot another message. Did Jarvis answer?")
+
+
+def step_selftest(state: dict) -> bool:
+    say("Checking that Jarvis can work inside its walls...")
+    marker = "/var/lib/jarvis/work/.selftest"
+    sh(["sudo", "-u", "jarvis", f"{SW}/rm", "-f", marker])
+    prompt = (
+        "[welcome] Self-test: use your Bash tool to run `echo sandbox-ok > /var/lib/jarvis/work/.selftest`, "
+        "then tell Javi on Discord that the self-test ran."
+    )
+    sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "-l", prompt])
+    sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "Enter"])
+    for _ in range(45):
+        if sh(["sudo", "-u", "jarvis", f"{SW}/test", "-s", marker]).returncode == 0:
+            say("Self-test passed: Jarvis can run commands in its sandbox.")
+            return True
+        time.sleep(2)
+    say(
+        """
+        The self-test didn't come back. Jarvis may still be busy, or its sandbox
+        can't start on this system. Look with:  sudo -u jarvis tmux -S /run/jarvis/tmux.sock attach
+        (leave with Ctrl+B then D). Run `station welcome` again to retest.
+        """
+    )
+    return False
+
+
+def step_rulebook(state: dict) -> bool:
+    say(
+        """
+        Last step: the rulebook. It's short and says what Jarvis may and may not
+        do. The full text is /etc/station/RULES.md (and RULES.md in the repo).
+        In one breath: Jarvis paints freely, proposes desk changes for you to
+        merge, never touches the keel, Windows, your files, your passwords or
+        anything outside this laptop, and stops itself at its daily budget.
+        """
+    )
+    if yes("Show the whole rulebook now?"):
+        sh(["less", "/etc/station/RULES.md"])
+    name = ask("Type your name to sign it:")
+    if not name:
+        return False
+    signature = {"name": name[:60], "at": c.now_iso()}
+    c.note("rulebook-signed", f"{signature['name']} signed the rulebook", "", signature)
+    say("Signed. Welcome aboard, Captain (｀・ω・´)ゞ")
+    return True
+
+
+RUNNERS = {
+    "location": ("Where the sun is", step_location),
+    "tailscale": ("Reaching the station from your phone", step_tailscale),
+    "github": ("GitHub and the courier", step_github),
+    "claude": ("Jarvis's Claude login", step_claude),
+    "discord": ("Jarvis on Discord", step_discord),
+    "selftest": ("Jarvis's self-test", step_selftest),
+    "rulebook": ("Signing the rulebook", step_rulebook),
+}
+
+
+def cmd_welcome(args) -> int:
+    state = load()
+    done = set(state.get("done", []))
+    if args.autostart:
+        if done >= set(STEPS):
+            return 0
+        os.execvp("foot", ["foot", "--title", "Welcome aboard", "station", "welcome"])
+    if c.is_root():
+        c.die("Run this as yourself, not with sudo. It asks for your password when needed.")
+    say(
+        """
+        Welcome aboard. This sets up the station in about 15 minutes; keep your
+        phone nearby. You can stop anytime and run `station welcome` again:
+        finished steps are skipped.
+        """
+    )
+    sh(["sudo", "-v"])
+    for n, step in enumerate(STEPS, 1):
+        if step in done and not args.redo == step:
+            continue
+        title, runner = RUNNERS[step]
+        header(n, title)
+        try:
+            ok = runner(state)
+        except KeyboardInterrupt:
+            print("\nStopped. Run `station welcome` to continue later.")
+            return 1
+        if ok:
+            mark(state, step)
+        else:
+            say("Skipping for now; `station welcome` picks up here next time.")
+    left = [s for s in STEPS if s not in set(load().get("done", []))]
+    if left:
+        say(f"\nStill to do: {', '.join(left)}. Run `station welcome` when ready.")
+        return 1
+    say(
+        """
+
+        All set. A few things worth knowing:
+          Super+Shift+/   all the keyboard shortcuts
+          Super+X         station menu: Restart into Windows, freeze for exams, status
+          sudo station approve   approve a protected (keel) change when one is waiting
+        """
+    )
+    try:
+        input("Press Enter to close.")
+    except EOFError:
+        pass
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(cmd_welcome(None))

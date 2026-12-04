@@ -1,0 +1,42 @@
+# Keel. Runs on every push and pull request; "checks" must pass before
+# anything can be merged into main (see docs/ruleset.json).
+name: checks
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Keel guard (Jarvis's branches may only touch the deck)
+        if: startsWith(github.head_ref || github.ref_name, 'jarvis/')
+        run: |
+          base=$(git merge-base origin/main HEAD)
+          keel=$(git diff --name-only --no-renames "$base" HEAD | grep -v -E '^(deck/|paint/|docs/|README\.md$)' || true)
+          if [ -n "$keel" ]; then
+            echo "These are keel files, which Jarvis can't change:"
+            echo "$keel"
+            exit 1
+          fi
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: Flake check (whole system evaluates, station tests pass, niri accepts every watch)
+        run: nix flake check --print-build-logs --keep-going
+
+      - name: Show what changed for the station
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --stat "origin/${{ github.base_ref }}...HEAD" >> "$GITHUB_STEP_SUMMARY"
