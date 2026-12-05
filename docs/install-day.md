@@ -56,7 +56,9 @@ Pick a day with no proctored exam in the next few days.
 12. Top-right corner: **connect to Wi-Fi.**
 13. Open **Console** (the Activities button or the Super key, then type
     `Console`).
-14. Paste this and press Enter:
+14. Open Firefox, go to this checklist, copy the command below, paste it into
+    Console with **Ctrl+Shift+V** (plain Ctrl+V doesn't work there), and
+    press Enter:
 
     ```
     curl -fsSL https://raw.githubusercontent.com/jaikuon/station/main/install/install.sh | sudo bash
