@@ -38,22 +38,33 @@ in
   # "private").
   keeper-sandbox-proc =
     let
-      sc = self.nixosConfigurations.station.config.systemd.services.jarvis.serviceConfig;
-      covering =
-        builtins.filter (n: (sc.${n} or false) == true) [
-          "ProtectKernelTunables"
-          "ProtectKernelLogs"
-          "ProtectHostname"
-        ]
-        ++ builtins.filter (n: sc ? ${n}) [
-          "ProtectProc"
-          "ProcSubset"
-        ];
+      services = self.nixosConfigurations.station.config.systemd.services;
+      coveringIn =
+        name:
+        let
+          sc = services.${name}.serviceConfig;
+        in
+        map (n: "${name}.service sets ${n}") (
+          builtins.filter (n: (sc.${n} or false) == true) [
+            "ProtectKernelTunables"
+            "ProtectKernelLogs"
+            "ProtectHostname"
+          ]
+          ++ builtins.filter (n: sc ? ${n}) [
+            "ProtectProc"
+            "ProcSubset"
+          ]
+        );
+      covering = builtins.concatMap coveringIn [
+        "jarvis"
+        "jarvis-deckhand"
+        "jarvis-probe"
+      ];
     in
     if covering == [ ] then
       pkgs.runCommand "keeper-sandbox-proc-check" { } "touch $out"
     else
-      throw "jarvis.service sets ${builtins.concatStringsSep ", " covering}, which covers part of /proc and stops Claude Code's sandbox from starting";
+      throw "${builtins.concatStringsSep ", " covering}: that covers part of /proc and stops Claude Code's sandbox from starting";
 
   install-script = pkgs.runCommand "install-script-check" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
     shellcheck --severity=warning ${../install/install.sh} ${../install/first-watch.sh} ${../install/discord-pair.sh}

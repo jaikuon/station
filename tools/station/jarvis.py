@@ -109,6 +109,18 @@ def cmd_bell(args) -> int:
     name = args.name
     if name not in BELLS:
         c.die(f"Unknown bell {name!r}; choose from {', '.join(BELLS)}.")
+    from . import brain, deckhand
+
+    if brain.active() == "glm":
+        # Claude's usage is out: the deckhand keeps this watch on the backup
+        # brain, which costs nothing from Javi's plan, so no budget check.
+        text = BELLS[name]
+        fz = c.frozen()
+        if fz:
+            text += f" The station is frozen ({fz.get('reason') or 'no reason given'}): watch, but don't propose anything."
+        deckhand.enqueue_bell(name, text)
+        print(f"Handed the {name} bell to the deckhand (backup brain).")
+        return 0
     today = c.now().date()
     used = usage_on(today)["counted"]
     limit = budget()

@@ -72,6 +72,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--redo", choices=["location", "tailscale", "github", "claude", "discord", "selftest", "rulebook"])
 
     sub.add_parser("discord-check", help="(sudo) ask Discord whether the keeper's bot is set up right")
+
+    s = sub.add_parser("brain", help="which brain Bosun runs on (Claude, or the GLM backup)")
+    s.add_argument(
+        "action",
+        nargs="?",
+        choices=["status", "setup", "auto", "claude", "glm", "tick", "probe", "wants-claude"],
+        help="setup: (sudo) give it your NanoGPT key; auto/claude/glm: (sudo) choose; default: status",
+    )
+
+    sub.add_parser("deckhand", help="(system) run the deckhand, the backup brain and helper")
     return p
 
 
@@ -94,6 +104,14 @@ def main(argv: list[str] | None = None) -> int:
         from . import jarvis as m
 
         return m.cmd_bell(args) if cmd == "bell" else m.cmd_usage(args)
+    if cmd == "brain":
+        from . import brain as m
+
+        return m.cmd_brain(args)
+    if cmd == "deckhand":
+        from . import deckhand as m
+
+        return m.cmd_deckhand(args)
     if cmd in ("welcome", "discord-check"):
         from . import welcome as m
 
