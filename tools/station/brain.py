@@ -71,11 +71,11 @@ def model() -> str:
 
 
 def ready() -> bool:
-    """Is the backup brain set up (a key and a model)?"""
-    try:
-        return KEY_FILE.stat().st_size > 0 and bool(model())
-    except OSError:
-        return False
+    """Is the backup brain set up (a key and a model)?
+
+    Only whether the key file exists: inside Bosun's sandbox the key is
+    swapped for an empty file, so its size would say "not set up"."""
+    return KEY_FILE.exists() and bool(model())
 
 
 def state() -> dict:
