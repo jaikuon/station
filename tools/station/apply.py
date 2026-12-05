@@ -252,6 +252,7 @@ def build_and_switch(rev: str, kind: str, summary: list[str]) -> bool:
         mark_bad(rev, "build failed")
         history({"rev": rev, "result": "build-failed", "kind": kind})
         c.note("build-failed", f"Couldn't build {rev[:9]}", tail, {"rev": rev, "summary": summary}, urgent=True)
+        print(f"Couldn't build {rev[:9]}, so nothing changed. The last lines of the build:\n{tail}")
         return False
 
     before_failed = failed_units()
@@ -268,6 +269,7 @@ def build_and_switch(rev: str, kind: str, summary: list[str]) -> bool:
         save_state(state)
         history({"rev": rev, "result": "applied", "kind": kind, "summary": summary})
         c.note("applied", f"Applied {rev[:9]}", "\n".join(f"- {s}" for s in summary), {"rev": rev, "kind": kind})
+        print(f"Applied {rev[:9]}: the station is running it now.")
         return True
 
     rollback = c.run(["nixos-rebuild", "switch", "--rollback"], check=False)
@@ -284,6 +286,7 @@ def build_and_switch(rev: str, kind: str, summary: list[str]) -> bool:
         urgent=True,
     )
     c.notify_captain("Station rolled back a change", detail, urgent=True)
+    print(f"{rev[:9]} didn't come up healthy ({detail}), so the station went back to the previous version.")
     return False
 
 

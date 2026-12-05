@@ -32,6 +32,29 @@ in
         touch $out
       '';
 
+  # Claude Code's shell sandbox mounts its own /proc, and the kernel refuses
+  # that when something covers part of the service's /proc. These options
+  # do, so the keeper's service must not use them (ProtectHostname only as
+  # "private").
+  keeper-sandbox-proc =
+    let
+      sc = self.nixosConfigurations.station.config.systemd.services.jarvis.serviceConfig;
+      covering =
+        builtins.filter (n: (sc.${n} or false) == true) [
+          "ProtectKernelTunables"
+          "ProtectKernelLogs"
+          "ProtectHostname"
+        ]
+        ++ builtins.filter (n: sc ? ${n}) [
+          "ProtectProc"
+          "ProcSubset"
+        ];
+    in
+    if covering == [ ] then
+      pkgs.runCommand "keeper-sandbox-proc-check" { } "touch $out"
+    else
+      throw "jarvis.service sets ${builtins.concatStringsSep ", " covering}, which covers part of /proc and stops Claude Code's sandbox from starting";
+
   install-script = pkgs.runCommand "install-script-check" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
     shellcheck --severity=warning ${../install/install.sh} ${../install/first-watch.sh} ${../install/discord-pair.sh}
     touch $out
