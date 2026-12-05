@@ -71,11 +71,11 @@ def model() -> str:
 
 
 def ready() -> bool:
-    """Is the backup brain set up (a key and a model)?"""
-    try:
-        return KEY_FILE.stat().st_size > 0 and bool(model())
-    except OSError:
-        return False
+    """Is the backup brain set up (a key and a model)?
+
+    Only whether the key file exists: inside Bosun's sandbox the key is
+    swapped for an empty file, so its size would say "not set up"."""
+    return KEY_FILE.exists() and bool(model())
 
 
 def state() -> dict:
@@ -377,7 +377,10 @@ def cmd_status() -> int:
         waiting = 0
     if waiting:
         print(f"Deckhand jobs waiting: {waiting}")
-    week = (c.read_json(dh / "state.json", {}) or {}).get("week")  # readable with sudo
+    try:  # the deckhand's own file: only readable with sudo
+        week = (c.read_json(dh / "state.json", {}) or {}).get("week")
+    except OSError:
+        week = None
     if week:
         cfg = c.read_json(c.ETC / "deckhand.json", {}) or {}
         print(

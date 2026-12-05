@@ -102,3 +102,19 @@ def test_quick_relapse_slows_the_probe(tmp_path, monkeypatch):
     b.switch_to("glm", "out again")  # minutes later
     assert b.state()["probeEvery"] == b.SLOW_PROBE
     assert ("stop", "jarvis.service") in calls and ("start", "jarvis.service") in calls
+
+
+def test_status_works_without_sudo(tmp_path, monkeypatch, capsys):
+    """The deckhand's state is Bosun's own file; Javi's plain `station brain` can't read it."""
+    for name in ("MODE_FILE", "ACTIVE_FILE", "MODEL_FILE", "KEY_FILE", "STATE_FILE"):
+        monkeypatch.setattr(b, name, tmp_path / name.lower())
+    monkeypatch.setattr(b.c, "JARVIS_HOME", tmp_path / "jarvis")
+
+    def denied(path, default=None):
+        if str(path).endswith("deckhand/state.json"):
+            raise PermissionError(13, "Permission denied", str(path))
+        return default
+
+    monkeypatch.setattr(b.c, "read_json", denied)
+    assert b.cmd_status() == 0
+    assert "Brain: Claude" in capsys.readouterr().out
