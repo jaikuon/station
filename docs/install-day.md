@@ -62,8 +62,9 @@ Pick a day with no proctored exam in the next few days.
     curl -fsSL https://raw.githubusercontent.com/jaikuon/station/main/install/install.sh | sudo bash
     ```
 
-15. It checks everything, then shows the plan: Windows stays as it is, and
-    two new partitions go in the empty space. Type `YES`.
+15. It checks everything, then shows the plan: two new partitions go in the
+    empty space. If Windows couldn't make room itself, the plan also shrinks
+    Windows to 100 GB first (its files stay as they are). Type `YES`.
 16. Wait. When asked, choose your station password (twice). This is the
     password for logging in and for approving protected changes.
 17. Take the USB stick out, press Enter. The laptop restarts.
@@ -72,12 +73,15 @@ Pick a day with no proctored exam in the next few days.
 
 18. The station starts. Log in as `javi` with your new password.
 19. The welcome opens by itself and walks you through: your town (for
-    sunrise and sunset), Tailscale, GitHub, Jarvis's Claude login, the
-    Discord bot, a self-test, and signing the rulebook.
+    sunrise and sunset), Tailscale, GitHub, the keeper's Claude login, the
+    Discord bot (give it a placeholder name like "station"; the keeper picks
+    its own name, then you rename the bot), a self-test, and signing the
+    rulebook.
 
 ## E. Check Windows still works (5 minutes)
 
-20. Press **Super+X** > Restart into Windows > Yes.
+20. Press **Super+X** > Restart into Windows > Yes. If the installer shrank
+    Windows, Windows checks its drive once on this first start; let it finish.
 21. In Windows, open Chrome and run the Honorlock system check.
 22. Restart. The station comes back by itself.
 

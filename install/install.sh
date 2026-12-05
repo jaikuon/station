@@ -6,8 +6,11 @@
 # Add `-s -- --dry-run` after `bash` to see the plan without changing anything.
 #
 # What it does, and what it never does:
-#   - It only uses the empty space Windows gave up (the Windows prep makes it).
-#   - It never deletes, moves, resizes or formats an existing partition.
+#   - It puts the station in the empty space Windows gave up. If Windows
+#     couldn't make enough room by itself (the Windows prep says so), it first
+#     shrinks Windows to 100 GB with ntfsresize, the tool GParted uses.
+#     Windows' files and programs stay as they are.
+#   - It never deletes, moves or formats an existing partition.
 #   - On the shared EFI partition it only adds systemd-boot's own files.
 #   - It stops before writing anything unless you type YES.
 set -euo pipefail
@@ -16,10 +19,21 @@ OWNER="${STATION_OWNER:-jaikuon}"
 NAME="${STATION_REPO:-station}"
 REPO_URL="https://github.com/${OWNER}/${NAME}.git"
 MIN_FREE_GIB=60
+# When Windows couldn't make room itself, the installer shrinks it to this size,
+# as long as Windows keeps at least WINDOWS_SPARE_MIB free afterwards.
+WINDOWS_MIB=$(( 100 * 1024 ))
+WINDOWS_SPARE_MIB=$(( 15 * 1024 ))
 DRY_RUN=0
 # For rehearsing on a disk image: STATION_TEST_DISK=/dev/loopN (skips the
-# live-USB checks and stops before installing), STATION_ANSWER=YES.
+# live-USB checks and stops before installing), STATION_ANSWER=YES, and
+# STATION_TEST_{MIN_FREE_GIB,WINDOWS_MIB,WINDOWS_SPARE_MIB} for small images.
+# STATION_NTFSRESIZE picks a particular ntfsresize.
 TEST_DISK="${STATION_TEST_DISK:-}"
+if [ -n "$TEST_DISK" ]; then
+  MIN_FREE_GIB="${STATION_TEST_MIN_FREE_GIB:-$MIN_FREE_GIB}"
+  WINDOWS_MIB="${STATION_TEST_WINDOWS_MIB:-$WINDOWS_MIB}"
+  WINDOWS_SPARE_MIB="${STATION_TEST_WINDOWS_SPARE_MIB:-$WINDOWS_SPARE_MIB}"
+fi
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
 LOG=/tmp/station-install.log
@@ -27,6 +41,7 @@ exec > >(tee -a "$LOG") 2>&1
 
 ESP_TYPE="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
 MS_DATA_TYPE="ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"
+MiB=1048576
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 info() { printf '  %s\n' "$*"; }
@@ -49,6 +64,41 @@ pname() { blkid -p -o value -s PART_ENTRY_NAME "$1" 2>/dev/null || true; }
 puuid() { blkid -p -o value -s PART_ENTRY_UUID "$1" 2>/dev/null || true; }
 fslabel() { blkid -p -o value -s LABEL "$1" 2>/dev/null || true; }
 fstype() { blkid -p -o value -s TYPE "$1" 2>/dev/null || true; }
+# Where a partition starts, in 512-byte units, as the kernel sees it.
+kstart() { cat "/sys/class/block/$(basename "$1")/start"; }
+
+# Windows' own partition: the largest NTFS partition of the Microsoft basic data type.
+find_windows() {
+  local part size best="" best_size=0
+  while read -r part; do
+    [ "$(ptype "$part")" = "$MS_DATA_TYPE" ] && [ "$(fstype "$part")" = "ntfs" ] || continue
+    size=$(blockdev --getsize64 "$part")
+    if [ "$size" -gt "$best_size" ]; then best="$part"; best_size="$size"; fi
+  done < <(parts)
+  printf '%s' "$best"
+}
+
+# ntfsresize from ntfs-3g: the USB's own copy if it has one, otherwise the one
+# from the nixpkgs the station is pinned to.
+find_ntfsresize() {
+  local version lock rev path dir
+  if [ -n "${STATION_NTFSRESIZE:-}" ]; then printf '%s' "$STATION_NTFSRESIZE"; return 0; fi
+  if command -v ntfsresize >/dev/null; then
+    version=$(ntfsresize --version 2>&1 </dev/null || true)
+    if [[ "$version" == *libntfs-3g* ]]; then command -v ntfsresize; return 0; fi
+  fi
+  lock=$(mktemp)
+  curl -fsSL "https://raw.githubusercontent.com/${OWNER}/${NAME}/main/flake.lock" -o "$lock" || return 1
+  rev=$(nix --extra-experimental-features 'nix-command flakes' eval --raw --impure \
+    --expr "(builtins.fromJSON (builtins.readFile \"$lock\")).nodes.nixpkgs.locked.rev" </dev/null) || return 1
+  while read -r path; do
+    for dir in sbin bin; do
+      if [ -x "$path/$dir/ntfsresize" ]; then printf '%s' "$path/$dir/ntfsresize"; return 0; fi
+    done
+  done < <(nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths \
+    "github:NixOS/nixpkgs/${rev}#ntfs3g" </dev/null)
+  return 1
+}
 
 # --- 1. Checks ------------------------------------------------------------------
 
@@ -112,21 +162,64 @@ info "No encryption: OK"
 
 say "4/7  Measuring the empty space"
 SECTOR=$(blockdev --getss "$DISK")
-LARGEST=$(sfdisk --list-free "$DISK" | awk '$1 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {print $3}' | sort -n | tail -1)
-LARGEST=${LARGEST:-0}
-FREE_GIB=$(( LARGEST * SECTOR / 1024 / 1024 / 1024 ))
+largest_free_gib() {
+  local largest
+  largest=$(sfdisk --list-free "$DISK" </dev/null | awk '$1 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {print $3}' | sort -n | tail -1)
+  echo $(( ${largest:-0} * SECTOR / 1024 / 1024 / 1024 ))
+}
+FREE_GIB=$(largest_free_gib)
+info "Empty space: ${FREE_GIB} GB"
+SHRINK=0
+if [ "$FREE_GIB" -lt "$MIN_FREE_GIB" ]; then
+  # Windows couldn't make room while it was running. From here none of it is
+  # running, so nothing is locked, and ntfsresize can move what Windows couldn't.
+  WIN_PART=$(find_windows)
+  [ -n "$WIN_PART" ] || die "Only ${FREE_GIB} GB of empty space, and no Windows partition to make room from."
+  WIN_NUM=$(sed -n "s|^${DISK}p\([0-9]\+\)$|\1|p" <<<"$WIN_PART")
+  [ -n "$WIN_NUM" ] || die "Couldn't tell which partition number Windows is on ($WIN_PART)."
+  WIN_MIB=$(( $(blockdev --getsize64 "$WIN_PART") / MiB ))
+  FREED_GIB=$(( (WIN_MIB - WINDOWS_MIB) / 1024 ))
+  [ "$FREED_GIB" -ge "$MIN_FREE_GIB" ] ||
+    die "Windows is $(( WIN_MIB / 1024 )) GB; shrinking it to $(( WINDOWS_MIB / 1024 )) GB wouldn't free the ${MIN_FREE_GIB} GB the station needs."
+  info "Not enough, so Windows ($WIN_PART, $(( WIN_MIB / 1024 )) GB) gets shrunk to $(( WINDOWS_MIB / 1024 )) GB. Checking that it can be..."
+  NTFSRESIZE=$(find_ntfsresize) || die "Couldn't get ntfsresize, the tool that shrinks Windows. Check the Wi-Fi and run this again."
+  if ! NTFS_INFO=$("$NTFSRESIZE" --info --no-progress-bar "$WIN_PART" 2>&1 </dev/null); then
+    printf '%s\n' "$NTFS_INFO" | sed 's/^/    /'
+    die "Windows' partition isn't ready to be shrunk (see above). Start Windows once, use Start > Power > Restart to come back here, and run this again."
+  fi
+  printf '%s\n' "$NTFS_INFO" >>"$LOG"
+  NTFS_MIN_BYTES=$(sed -n 's/.*You might resize at \([0-9]\+\) bytes.*/\1/p' <<<"$NTFS_INFO" | head -1)
+  [ -n "$NTFS_MIN_BYTES" ] || die "ntfsresize didn't say how small Windows can get. The details are in $LOG."
+  NTFS_MIN_MIB=$(( NTFS_MIN_BYTES / MiB + 1 ))
+  [ $(( NTFS_MIN_MIB + WINDOWS_SPARE_MIB )) -le "$WINDOWS_MIB" ] ||
+    die "Windows holds about $(( NTFS_MIN_MIB / 1024 )) GB, too much to shrink it to $(( WINDOWS_MIB / 1024 )) GB with room to spare."
+  NEW_WIN_BYTES=$(( WINDOWS_MIB * MiB ))
+  "$NTFSRESIZE" --no-action --no-progress-bar --size "$NEW_WIN_BYTES" "$WIN_PART" </dev/null >>"$LOG" 2>&1 ||
+    die "A practice run of the shrink failed, so the real one wasn't tried. The details are in $LOG."
+  info "Windows can be shrunk: OK (it uses about $(( NTFS_MIN_MIB / 1024 )) GB)"
+  FREE_GIB=$FREED_GIB
+  SHRINK=1
+fi
 [ "$FREE_GIB" -ge "$MIN_FREE_GIB" ] ||
   die "Only ${FREE_GIB} GB of empty space. Run the Windows prep first; it shrinks Windows to make room."
 LAST=$(parts | sed -n "s|^${DISK}p\([0-9]\+\)$|\1|p" | sort -n | tail -1)
 P_BOOT=$(( LAST + 1 ))
 P_ROOT=$(( LAST + 2 ))
-info "Empty space: ${FREE_GIB} GB"
 
 say "Here is the plan"
 lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTLABEL "$DISK" | sed 's/^/  /'
+echo
+if [ "$SHRINK" = 1 ]; then
+  cat <<EOF
+  Windows (${WIN_PART}) shrinks from $(( WIN_MIB / 1024 )) GB to $(( WINDOWS_MIB / 1024 )) GB. Its files and
+    programs stay as they are. The next time Windows starts, it checks its
+    drive once; let it finish.
+  Stays exactly as it is: every other partition listed above.
+EOF
+else
+  echo "  Stays exactly as it is: every partition listed above, including Windows."
+fi
 cat <<EOF
-
-  Stays exactly as it is: every partition listed above, including Windows.
   New, in the empty space:
     ${DISK}p${P_BOOT}   1 GB          STATIONBOOT (the station's startup files)
     ${DISK}p${P_ROOT}   about $(( FREE_GIB - 1 )) GB  station (everything else)
@@ -138,9 +231,45 @@ if [ "$DRY_RUN" = 1 ]; then
 fi
 [ "$(ask 'Type YES to go ahead:')" = "YES" ] || die "You didn't type YES."
 
-# --- 5. Partitions and filesystems ----------------------------------------------------
+# --- 5. Room, partitions and filesystems ---------------------------------------------
 
-say "5/7  Making the station's partitions"
+if [ "$SHRINK" = 1 ]; then
+  say "5/7  Shrinking Windows to $(( WINDOWS_MIB / 1024 )) GB (a few minutes; keep the laptop plugged in)"
+  shrink_failed() {
+    printf '\n\033[1;31mStopped while shrinking Windows:\033[0m %s\n' "$1"
+    printf "Don't start Windows yet. Send Claude a photo of this screen. The log is in %s,\n" "$LOG"
+    printf 'and the partition table from before is in /tmp/station-partitions-before.txt\n'
+    exit 1
+  }
+  sfdisk --dump "$DISK" </dev/null >/tmp/station-partitions-before.txt
+  cat /tmp/station-partitions-before.txt >>"$LOG"
+  OLD_START=$(kstart "$WIN_PART")
+  OLD_ID="$(ptype "$WIN_PART") $(puuid "$WIN_PART") $(pname "$WIN_PART")"
+  # The file system first, then its partition. In between, Windows simply has
+  # a smaller volume inside a bigger partition, which is safe.
+  printf 'y\n' | "$NTFSRESIZE" --size "$NEW_WIN_BYTES" "$WIN_PART" ||
+    shrink_failed "ntfsresize reported a problem (see above)."
+  printf ',%s\n' $(( NEW_WIN_BYTES / SECTOR )) |
+    sfdisk --no-reread --no-tell-kernel --wipe never --wipe-partitions never -N "$WIN_NUM" "$DISK" >>"$LOG" 2>&1 ||
+    shrink_failed "Windows' file system is smaller now, but its partition couldn't be resized to match."
+  partx -u "$DISK" 2>/dev/null || partprobe "$DISK" 2>/dev/null || true
+  settle
+  [ "$(kstart "$WIN_PART")" = "$OLD_START" ] || shrink_failed "Windows' partition doesn't start where it did."
+  [ "$(blockdev --getsize64 "$WIN_PART")" = "$NEW_WIN_BYTES" ] || shrink_failed "Windows' partition isn't the expected size."
+  [ "$(ptype "$WIN_PART") $(puuid "$WIN_PART") $(pname "$WIN_PART")" = "$OLD_ID" ] ||
+    shrink_failed "Windows' partition details changed."
+  # ntfsresize leaves Windows a note to check the drive at its next start, hence --force.
+  "$NTFSRESIZE" --info --force --no-progress-bar "$WIN_PART" </dev/null >>"$LOG" 2>&1 ||
+    shrink_failed "Windows' file system doesn't read back cleanly."
+  FREE_GIB=$(largest_free_gib)
+  [ "$FREE_GIB" -ge "$MIN_FREE_GIB" ] || shrink_failed "The freed space isn't where it should be (${FREE_GIB} GB)."
+  info "Windows is now $(( WINDOWS_MIB / 1024 )) GB, and ${FREE_GIB} GB is free for the station."
+  info "(ntfsresize's advice above, about recreating the partition, is for doing it by hand."
+  info " The installer just did that part, and checked it.)"
+  info "Making the station's partitions"
+else
+  say "5/7  Making the station's partitions"
+fi
 # Start 0 = the start of the largest empty block. Nothing else is touched.
 sgdisk -n "${P_BOOT}:0:+1G" -t "${P_BOOT}:ea00" -c "${P_BOOT}:STATIONBOOT" "$DISK"
 sgdisk -n "${P_ROOT}:0:0" -t "${P_ROOT}:8304" -c "${P_ROOT}:station" "$DISK"
@@ -225,6 +354,12 @@ cat <<EOF
   The station starts by default. Windows is in the startup menu, and F12 at
   the Dell logo always reaches Windows Boot Manager directly.
 EOF
+if [ "$SHRINK" = 1 ]; then
+  cat <<EOF
+  The first time you start Windows, it checks its drive once because it was
+  shrunk. That's expected; let it finish.
+EOF
+fi
 ask "Press Enter to restart." >/dev/null
 umount -R /mnt
 reboot
