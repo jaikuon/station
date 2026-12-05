@@ -422,6 +422,11 @@ def cmd_approve(args) -> int:
         print(c.git(repo, "diff", held["from"], held["rev"], "--", *held.get("keel_files", [])))
     else:
         print("\n(Add --diff to see the exact changes.)")
+    if held.get("keel_files") == ["(history was rewritten)"]:
+        print("\nGitHub's main no longer contains the commit this laptop is running, so applying")
+        print("it would throw away what was added here, like this laptop's own disk details.")
+        print("Not approving that. Ask Claude to look at the repo's history first.")
+        return 1
     print("\nIf you didn't expect this change, say no and ask Jarvis or Claude about it.")
     try:
         answer = input("Type YES to approve and apply it now: ").strip()

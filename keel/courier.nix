@@ -42,8 +42,10 @@ in
     "d /var/lib/courier 0751 courier courier -"
     "d /var/lib/courier/.ssh 0700 courier courier -"
     "d /var/lib/courier/inbox 0755 courier courier -"
-    "d /var/lib/courier/inbox/jarvis 0770 jarvis courier -"
-    "d /var/lib/courier/inbox/captain 0770 root courier -"
+    # setgid: whatever lands in an inbox belongs to the courier's group, so it
+    # can read it (without this, root's and Jarvis's files were unreadable).
+    "d /var/lib/courier/inbox/jarvis 2770 jarvis courier -"
+    "d /var/lib/courier/inbox/captain 2770 root courier -"
     "d /var/lib/courier/outbox 0755 courier courier -"
     "d /var/lib/courier/rejected 0750 courier courier -"
   ];

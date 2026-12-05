@@ -70,6 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("welcome", help="the first-boot setup (safe to run again)")
     s.add_argument("--autostart", action="store_true", help=argparse.SUPPRESS)
     s.add_argument("--redo", choices=["location", "tailscale", "github", "claude", "discord", "selftest", "rulebook"])
+
+    sub.add_parser("discord-check", help="(sudo) ask Discord whether the keeper's bot is set up right")
     return p
 
 
@@ -92,10 +94,10 @@ def main(argv: list[str] | None = None) -> int:
         from . import jarvis as m
 
         return m.cmd_bell(args) if cmd == "bell" else m.cmd_usage(args)
-    if cmd == "welcome":
+    if cmd in ("welcome", "discord-check"):
         from . import welcome as m
 
-        return m.cmd_welcome(args)
+        return m.cmd_welcome(args) if cmd == "welcome" else m.cmd_discord_check(args)
     from . import system as m
 
     return {

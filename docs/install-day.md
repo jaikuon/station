@@ -80,6 +80,21 @@ Pick a day with no proctored exam in the next few days.
     its own name, then you rename the bot), a self-test, and signing the
     rulebook.
 
+    In the terminal, copy with **Ctrl+Shift+C** and paste with
+    **Ctrl+Shift+V**. Plain Ctrl+C stops whatever is running.
+
+    **If the bot stays offline**, `sudo station discord-check` asks Discord
+    and says in plain words what's wrong (the token, the Message Content
+    switch, or the bot not being in your server).
+
+    **If the GitHub step says the courier couldn't deliver the first watch**,
+    copy this into the terminal (Super+Return opens one), then do what it
+    says at the end (`sudo station approve`, then `station welcome`):
+
+    ```
+    curl -fsSL https://raw.githubusercontent.com/jaikuon/station/main/install/first-watch.sh | sudo bash
+    ```
+
 ## E. Check Windows still works (5 minutes)
 
 20. Press **Super+X** > Restart into Windows > Yes. If the installer shrank

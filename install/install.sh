@@ -348,6 +348,11 @@ until nixos-enter --root /mnt -c 'passwd javi' </dev/tty; do
 done
 
 cp "$LOG" /mnt/var/log/station-install.log 2>/dev/null || true
+# Everything is written and let go of before the USB stick comes out: the
+# live system runs from the stick and may fall over the moment it's pulled.
+sync
+umount -R /mnt 2>/dev/null || true
+sync
 say "Done."
 cat <<EOF
   Take the USB stick out, then press Enter to restart.
@@ -361,5 +366,4 @@ if [ "$SHRINK" = 1 ]; then
 EOF
 fi
 ask "Press Enter to restart." >/dev/null
-umount -R /mnt
 reboot
