@@ -1,5 +1,5 @@
 # Which partition is the laptop's EFI system partition (shared with Windows).
-# The installer rewrites this file with the real value on install day.
+# Written by the installer on 2026-12-05.
 {
-  station.disks.espPartUuid = "00000000-0000-0000-0000-000000000000";
+  station.disks.espPartUuid = "ec277521-c8c6-4bab-b609-0709d8c603ba";
 }
