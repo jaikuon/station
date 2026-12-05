@@ -4,7 +4,7 @@
 # Walls, from the outside in:
 #   1. The operating system. Bosun is the `jarvis` user: no admin rights,
 #      no way into /home, no access to the home network or the tailnet,
-#      and it can only write to its cabin, the paint locker, its courier
+#      and it can only write to its cabin, the paint locker, the shelf, its courier
 #      inbox and the freeze switch.
 #   2. Claude Code's own sandbox for shell commands: network limited to the
 #      domains below, credentials hidden.
@@ -76,6 +76,7 @@ let
         allowWrite = [
           home # its cabin (caches, clones, logbook)...
           "/var/lib/station/paint"
+          "/var/lib/station/shelf"
           "/var/lib/courier/inbox/jarvis"
           "/var/lib/station/notes"
           "/var/lib/station/flags"
@@ -184,6 +185,7 @@ let
     ReadWritePaths = [
       home
       "/var/lib/station/paint"
+      "/var/lib/station/shelf"
       "/var/lib/station/notes"
       "/var/lib/station/flags"
       "/var/lib/courier/inbox/jarvis"
