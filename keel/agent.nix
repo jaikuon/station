@@ -54,6 +54,8 @@ let
       enabled = true;
       autoAllowBashIfSandboxed = true;
       allowUnsandboxedCommands = false;
+      # If the sandbox can't start, stop rather than run commands without it.
+      failIfUnavailable = true;
       filesystem = {
         allowWrite = [
           home # its cabin (caches, clones, logbook)...
@@ -71,7 +73,12 @@ let
           "~/.claude/channels/discord/.env"
         ];
       };
-      network.allowedDomains = cfg.allowedDomains;
+      network = {
+        allowedDomains = cfg.allowedDomains;
+        # Without this, bypass-permissions mode lets sandboxed commands reach
+        # any host not on the list; with it, everything else is refused.
+        strictAllowlist = true;
+      };
     };
   };
   settingsFile = pkgs.writeText "jarvis-settings.json" (builtins.toJSON settings);
@@ -84,6 +91,8 @@ let
     syncClaudeAiPlugins = false;
     syncClaudeAiSkills = false;
     disableClaudeAiConnectors = true;
+    # Also in the file above; the docs list this one for user settings too.
+    sandbox.network.strictAllowlist = true;
   };
   enforceUserSettings = pkgs.writeShellApplication {
     name = "jarvis-user-settings";
@@ -95,7 +104,7 @@ let
       f=${home}/.claude/settings.json
       want=${lib.escapeShellArg (builtins.toJSON userSettings)}
       tmp=$(mktemp "$f.XXXXXX")
-      if [ -s "$f" ] && jq --argjson want "$want" '. + $want' "$f" >"$tmp" 2>/dev/null; then
+      if [ -s "$f" ] && jq --argjson want "$want" '. * $want' "$f" >"$tmp" 2>/dev/null; then
         :
       else
         # Missing, empty or unreadable: keep the old one aside, start fresh.
@@ -129,9 +138,13 @@ let
       --channels plugin:discord@claude-plugins-official
   '';
 
+  # Jarvis's tools. They go on its service's PATH and in its user profile:
+  # its shell commands start from a login shell, which on NixOS sets PATH
+  # afresh from the profiles, so the service's PATH alone doesn't reach them.
   jarvisPath = with pkgs; [
     claude-code
     bun # the Discord plugin runs on Bun
+    socat # carries the sandbox's traffic to Claude Code's proxy
     tmux
     git
     nix
@@ -218,6 +231,9 @@ in
       pkgs.tmux
       discordPair
     ];
+
+    # See jarvisPath: inside its sandbox, Jarvis's shell finds tools here.
+    users.users.jarvis.packages = jarvisPath;
 
     environment.etc = {
       "station/jarvis-settings.json".source = settingsFile;
