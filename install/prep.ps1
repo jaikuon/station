@@ -10,6 +10,7 @@
 #   4. Shrinks C: to 80 GB, which leaves the rest empty for the station
 #   5. Downloads and checks the NixOS installer, and downloads Rufus to write it
 # It never deletes your files. If something isn't right, it stops and says why.
+# Safe to run again: steps that are already done just say OK.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -17,6 +18,9 @@ $TargetGB = 80
 $IsoUrl = 'https://channels.nixos.org/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso'
 $Dest = Join-Path $env:USERPROFILE 'Downloads\station'
 $Receipt = Join-Path $Dest 'prep-receipt.txt'
+# Exists while the page file is paused for the shrink, and holds the setting to put back.
+$PagefileMark = Join-Path $Dest 'pagefile-paused.txt'
+$MemoryKey = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
 
 function Say($text) { Write-Host ''; Write-Host $text -ForegroundColor Cyan }
 function Info($text) { Write-Host "  $text" }
@@ -27,10 +31,54 @@ function Stop-Prep($text) {
     Write-Host 'Nothing after this point was changed.'
     throw 'Station prep stopped (see the message above).'
 }
+function Get-BdeStatus {
+    try { return (manage-bde -status C: | Out-String) } catch { return '' }
+}
 function Get-EncryptedPercent {
-    try { $out = (manage-bde -status C: | Out-String) } catch { return 0 }
-    if ($out -match 'Percentage Encrypted:\s*([\d.,]+)%') { return [double]($Matches[1] -replace ',', '.') }
+    if ((Get-BdeStatus) -match 'Percentage Encrypted:\s*([\d.,]+)%') { return [double]($Matches[1] -replace ',', '.') }
     return 0
+}
+
+# How small Windows could make C: right now, in bytes. Files it can't move set the limit.
+function Get-ShrinkFloor {
+    try { Update-HostStorageCache } catch {}
+    return (Get-PartitionSupportedSize -DriveLetter C).SizeMin
+}
+# When a shrink is limited, Windows logs which file is in the way (Application log, event 259).
+function Get-ShrinkBlocker($since) {
+    try {
+        $entries = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 259; StartTime = $since } -MaxEvents 10 -ErrorAction Stop
+        foreach ($entry in $entries) {
+            if ($entry.Message -match 'unmovable file appears to be:\s*(.+)') { return $Matches[1].Trim() }
+        }
+    } catch {}
+    return ''
+}
+# Restore points live in files Windows won't move. A freshly reset Windows has nothing in them worth keeping.
+function Remove-RestorePoints {
+    try {
+        $volumeId = (Get-CimInstance -ClassName Win32_Volume -Filter "DriveLetter='C:'").DeviceID
+        $copies = @(Get-CimInstance -ClassName Win32_ShadowCopy | Where-Object { $_.VolumeName -eq $volumeId })
+        if ($copies.Count) { $copies | Remove-CimInstance }
+        Info "Restore points removed: $($copies.Count)"
+    } catch { Info 'Restore points: none removed' }
+}
+# The page file can't move while Windows runs, so it's paused for one restart and put back after the shrink.
+function Suspend-Pagefile {
+    if (-not (Test-Path $PagefileMark)) {
+        $current = [Microsoft.Win32.Registry]::GetValue($MemoryKey, 'PagingFiles', $null)
+        if (-not $current) { $current = @('?:\pagefile.sys') }
+        Set-Content -Path $PagefileMark -Value $current
+    }
+    [Microsoft.Win32.Registry]::SetValue($MemoryKey, 'PagingFiles', [string[]]@(), [Microsoft.Win32.RegistryValueKind]::MultiString)
+}
+function Resume-Pagefile {
+    if (-not (Test-Path $PagefileMark)) { return }
+    $saved = [string[]]@(Get-Content -Path $PagefileMark | Where-Object { $_ })
+    if (-not $saved) { $saved = [string[]]@('?:\pagefile.sys') }
+    [Microsoft.Win32.Registry]::SetValue($MemoryKey, 'PagingFiles', $saved, [Microsoft.Win32.RegistryValueKind]::MultiString)
+    Remove-Item -Path $PagefileMark
+    Info 'Page file: back on (Windows sets it up again at the next start)'
 }
 
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
@@ -52,8 +100,15 @@ if ($pct -gt 0) {
         Info "still decrypting: $pct% left"
     } while ($pct -gt 0)
 }
+# BitLocker tidies up for a little while after the counter reaches 0%, and C: can't shrink until it's done.
+for ($i = 0; $i -lt 30 -and ((Get-BdeStatus) -match 'Decryption in Progress'); $i++) {
+    if ($i -eq 0) { Info 'Waiting for decryption to wrap up...' }
+    Start-Sleep -Seconds 10
+}
+# Keep Windows from switching device encryption back on by itself.
+reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\BitLocker' /v PreventDeviceEncryption /t REG_DWORD /d 1 /f | Out-Null
 Info 'Not encrypted: OK'
-$notes += 'Encryption: off'
+$notes += 'Encryption: off, and kept off'
 
 # --- 2. School or work management ---------------------------------------------------
 Say '2/5  Checking whether a school or work account manages this laptop'
@@ -89,17 +144,35 @@ Info "C: is $sizeGB GB, with $usedGB GB used"
 if ($sizeGB -le $TargetGB + 1) {
     Info 'C: is already small enough: OK'
 } else {
-    if ($usedGB -gt $TargetGB - 20) {
-        Stop-Prep "Windows still holds $usedGB GB of files. Reset Windows first (Settings > System > Recovery > Reset this PC > Remove everything), or delete the big stuff, then run this again."
+    if ($usedGB -gt $TargetGB - 15) {
+        Stop-Prep "Windows holds $usedGB GB of files, too many to fit in $TargetGB GB with room to spare. Free some space (Settings > System > Storage > Temporary files), then run this again."
     }
-    $supported = Get-PartitionSupportedSize -DriveLetter C
     $target = [int64]$TargetGB * 1GB
-    if ($supported.SizeMin -gt $target) {
-        Stop-Prep ("Windows can only shrink C: to {0} GB right now (some files can't move). Restart Windows and try again; if it repeats, tell Claude this number." -f [math]::Ceiling($supported.SizeMin / 1GB))
+    $asked = Get-Date
+    $floor = Get-ShrinkFloor
+    if ($floor -gt $target) {
+        Warn ('Windows can only shrink C: to {0} GB right now: something it cannot move sits near the end of the drive. Clearing the way...' -f [math]::Ceiling($floor / 1GB))
+        Remove-RestorePoints
+        if ((Get-ShrinkBlocker $asked) -match '\$UsnJrnl') {
+            Info "Clearing Windows's file change journal (it starts a fresh one by itself)"
+            fsutil usn deletejournal /d C: | Out-Null
+        }
+        $asked = Get-Date
+        $floor = Get-ShrinkFloor
+    }
+    if ($floor -gt $target) {
+        $blocker = Get-ShrinkBlocker $asked
+        if ($blocker -match 'pagefile\.sys|swapfile\.sys') {
+            Suspend-Pagefile
+            Stop-Prep "Windows's page file is in the way. It's paused now and comes back on by itself when prep finishes. Restart Windows and run this again."
+        }
+        if (-not $blocker) { $blocker = "Windows didn't say which file" }
+        Stop-Prep ("Windows can still only shrink C: to {0} GB. In the way: {1}. Restart Windows and run this again; if it stops here a second time, send Claude a photo of this screen." -f [math]::Ceiling($floor / 1GB), $blocker)
     }
     Resize-Partition -DriveLetter C -Size $target
     Info "C: is now $TargetGB GB. The rest of the drive is empty space for the station."
 }
+Resume-Pagefile
 $notes += "C: size: $TargetGB GB target"
 
 # --- 5. Downloads -------------------------------------------------------------------------
