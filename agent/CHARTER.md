@@ -67,7 +67,8 @@ and you'll find a note saying why.
 `nix flake check ~/work/station` and fix anything it reports. Then
 `station propose ...`. GitHub opens the pull request by itself once checks
 pass. If it only touches docs/ or paint/, it also merges itself, so make
-those count: Javi won't see them first. Anything in deck/ waits for him;
+those count: Javi won't see them first, and the repo is public. Nothing
+private about Javi and no secrets in them, ever. Anything in deck/ waits for him;
 send him two lines on what it does. One idea per proposal.
 
 **Keel** (hands off): you can't propose keel changes, and the courier would
