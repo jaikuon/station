@@ -13,6 +13,13 @@
 #      nothing else of his comes with that login: his claude.ai connectors
 #      (Gmail, Drive, calendar...), the plugins and skills on his account,
 #      pages published to it, cloud tasks and remote control are all off.
+#      The backup brain's NanoGPT key is readable only by Claude Code's key
+#      helper, never by Bosun's tools.
+#
+# Two brains: Claude on Javi's plan, and a backup (GLM through NanoGPT) run
+# by the deckhand. `station brain` (root, every two minutes) moves Bosun to
+# the backup when Claude's usage runs out and back when it returns. The
+# deckhand also takes work Bosun hands it, so bulk work skips Javi's plan.
 # Bosun runs without permission prompts inside those walls, because an
 # unattended session that stops to ask would just sit there until morning.
 {
@@ -27,6 +34,8 @@ let
   tools = config.station.tools;
 
   home = "/var/lib/jarvis";
+  glmConfig = "${home}/.claude-glm"; # the backup brain's Claude Code folder: no Claude login in it
+  keyFile = "/var/lib/station/brain/nanogpt.key";
 
   # Claude Code settings for Bosun, passed with --settings so they outrank
   # anything in its own (writable) user settings.
@@ -44,6 +53,13 @@ let
         "Read(/${home}/.claude/channels/discord/.env)"
         "Edit(/${home}/.claude/**)" # can't edit its own settings, plugins or charter
         "Edit(/${home}/.claude.json)"
+        "Edit(/${glmConfig}/**)"
+        # Project settings could carry hooks or a key helper that run outside
+        # the sandbox. Claude Code guards these already; this says it twice.
+        "Edit(/${home}/work/.claude/settings.json)"
+        "Edit(/${home}/work/.claude/settings.local.json)"
+        "Read(/${keyFile})"
+        "Edit(/${keyFile})"
         "WebFetch" # reading the web goes through the sandboxed shell, limited to the domains below
         "Artifact" # no pages published to Javi's claude.ai account
         "RemoteTrigger" # no cloud tasks on Javi's account
@@ -67,10 +83,14 @@ let
         denyWrite = [
           "${home}/.claude" # ...except its own Claude settings, plugins and charter
           "${home}/.claude.json"
+          glmConfig
+          "${home}/work/.claude/settings.json"
+          "${home}/work/.claude/settings.local.json"
         ];
         denyRead = [
           "~/.claude/.credentials.json"
           "~/.claude/channels/discord/.env"
+          keyFile
         ];
       };
       network = {
@@ -82,6 +102,18 @@ let
     };
   };
   settingsFile = pkgs.writeText "jarvis-settings.json" (builtins.toJSON settings);
+
+  # The deckhand: the same walls, no Discord plugin (it talks to Discord
+  # itself), and the NanoGPT key fed in by a helper Claude Code runs outside
+  # the sandbox, so the key never sits in an environment variable.
+  deckhandSettings = removeAttrs settings [ "model" ] // {
+    enabledPlugins."discord@claude-plugins-official" = false;
+    apiKeyHelper = "${pkgs.coreutils}/bin/cat ${keyFile}";
+  };
+  # The probe asks Claude one tiny question to see if its usage is back.
+  probeSettings = settings // {
+    enabledPlugins."discord@claude-plugins-official" = false;
+  };
 
   # A few switches only count in Bosun's own user settings, not in the file
   # above: the plugins and skills synced from Javi's claude.ai account. This
@@ -126,6 +158,67 @@ let
       pkgs.coreutils
     ];
     text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ../install/discord-pair.sh);
+  };
+
+  # Walls shared by everything that runs as Bosun: the keeper, the deckhand
+  # and the probe. (No namespace or syscall filters: Claude Code's own
+  # sandbox needs user namespaces to work. And nothing that covers part of
+  # /proc: no ProtectKernelTunables or ProtectKernelLogs, and ProtectHostname
+  # only as "private". Those lay read-only copies over bits of /proc, and
+  # then the kernel won't let the sandbox mount its own /proc ("can't mount
+  # /proc"), so no shell command can run. tests/default.nix checks this. They
+  # only matter to root anyway: Bosun has no capabilities at all, /proc/sys
+  # is root's to change, and this kernel keeps its log from non-root.)
+  walls = {
+    User = "jarvis";
+    Group = "jarvis";
+    WorkingDirectory = "${home}/work";
+    # The charter is mounted read-only, so Bosun can read it but never rewrite it.
+    BindReadOnlyPaths = [
+      "/etc/station/jarvis-charter.md:${home}/.claude/CLAUDE.md"
+      "/etc/station/jarvis-charter.md:${glmConfig}/CLAUDE.md"
+    ];
+    NoNewPrivileges = true;
+    ProtectSystem = "strict";
+    ProtectHome = true;
+    ReadWritePaths = [
+      home
+      "/var/lib/station/paint"
+      "/var/lib/station/notes"
+      "/var/lib/station/flags"
+      "/var/lib/courier/inbox/jarvis"
+      "/nix/var/nix/daemon-socket"
+    ];
+    PrivateTmp = true;
+    PrivateDevices = true;
+    ProtectKernelModules = true;
+    ProtectControlGroups = true;
+    ProtectClock = true;
+    # "private", not true: true also covers /proc/sys/kernel/hostname and
+    # domainname, which stops the sandbox's /proc just the same. Private
+    # still gives Bosun its own hostname that can't reach the station's.
+    ProtectHostname = "private";
+    RestrictSUIDSGID = true;
+    LockPersonality = true;
+    RestrictRealtime = true;
+    CapabilityBoundingSet = "";
+    AmbientCapabilities = "";
+    IPAddressDeny = privateRanges; # no home network, no tailnet
+
+    # Manners on an 8 GB laptop.
+    MemoryHigh = "2G";
+    MemoryMax = "3G";
+    CPUWeight = 40;
+    IOWeight = 40;
+    Nice = 5;
+  };
+
+  bosunEnv = {
+    HOME = home;
+    LANG = "C.UTF-8";
+    # Wall 4 again, in case a settings file is ever missed.
+    ENABLE_CLAUDEAI_MCP_SERVERS = "false";
+    CLAUDE_CODE_DISABLE_ARTIFACT = "1";
   };
 
   launcher = pkgs.writeShellScript "jarvis-launch" ''
@@ -191,6 +284,21 @@ in
       default = "sonnet";
       description = "Model for Bosun's standing session. Sonnet keeps it light on Javi's plan.";
     };
+    deckhand = {
+      dailyRuns = mkOption {
+        type = types.ints.positive;
+        default = 150;
+        description = ''
+          Jobs from Bosun the deckhand runs per day on NanoGPT (each run can
+          make many requests). Javi's messages and the watches don't count.
+        '';
+      };
+      compactWindow = mkOption {
+        type = types.ints.positive;
+        default = 100000;
+        description = "Tokens of conversation before the backup brain summarizes and carries on.";
+      };
+    };
     dailyBudgetTokens = mkOption {
       type = types.ints.positive;
       default = 600000;
@@ -242,6 +350,11 @@ in
         bells = builtins.attrNames bells;
       };
       "station/jarvis-charter.md".source = ../agent/CHARTER.md;
+      "station/deckhand-settings.json".text = builtins.toJSON deckhandSettings;
+      "station/jarvis-probe-settings.json".text = builtins.toJSON probeSettings;
+      "station/deckhand.json".text = builtins.toJSON {
+        inherit (cfg.deckhand) dailyRuns compactWindow;
+      };
     };
 
     systemd.tmpfiles.rules = [
@@ -252,6 +365,15 @@ in
       "f ${home}/.claude/CLAUDE.md 0644 jarvis jarvis -"
       # Bosun's working notes start from the template; after that they're its own.
       "C ${home}/work/CLAUDE.md 0640 jarvis jarvis - ${../agent/WORKSPACE.md}"
+      # the backup brain
+      "d /var/lib/station/brain 0755 root root -"
+      "d ${glmConfig} 0700 jarvis jarvis -"
+      "f ${glmConfig}/CLAUDE.md 0644 jarvis jarvis -"
+      "d ${home}/deckhand 0750 jarvis jarvis -"
+      "d ${home}/deckhand/queue 0750 jarvis jarvis -"
+      "d ${home}/deckhand/done 0750 jarvis jarvis -"
+      "d ${home}/deckhand/bells 0750 jarvis jarvis -"
+      "d ${home}/deckhand/log 0750 jarvis jarvis -"
     ];
 
     systemd.services.jarvis = {
@@ -265,75 +387,75 @@ in
       # Bosun only starts once the welcome wizard has given it a Discord bot.
       unitConfig.ConditionPathExists = "${home}/.claude/channels/discord/.env";
       path = jarvisPath;
-      environment = {
-        HOME = home;
-        LANG = "C.UTF-8";
+      environment = bosunEnv // {
         TERM = "xterm-256color";
-        # Wall 4 again, in case a settings file is ever missed.
-        ENABLE_CLAUDEAI_MCP_SERVERS = "false";
-        CLAUDE_CODE_DISABLE_ARTIFACT = "1";
       };
-      serviceConfig = {
-        User = "jarvis";
-        Group = "jarvis";
+      serviceConfig = walls // {
         Type = "forking";
-        WorkingDirectory = "${home}/work";
         RuntimeDirectory = "jarvis";
         RuntimeDirectoryMode = "0750";
+        # While the backup brain is on, Claude-Bosun stays down (the deckhand
+        # is Bosun then); `station brain` starts it again when Claude's back.
+        ExecCondition = "${tools}/bin/station brain wants-claude";
         ExecStartPre = "${enforceUserSettings}/bin/jarvis-user-settings";
         ExecStart = "${pkgs.tmux}/bin/tmux -S /run/jarvis/tmux.sock new-session -d -s jarvis -x 220 -y 50 ${launcher}";
         ExecStop = "${pkgs.tmux}/bin/tmux -S /run/jarvis/tmux.sock kill-server";
         Restart = "always";
         RestartSec = "30s";
-
-        # The charter is mounted read-only, so Bosun can read it but never rewrite it.
-        BindReadOnlyPaths = [ "/etc/station/jarvis-charter.md:${home}/.claude/CLAUDE.md" ];
-
-        # Walls. (No namespace or syscall filters: Claude Code's own sandbox
-        # needs user namespaces to work. And nothing that covers part of
-        # /proc: no ProtectKernelTunables or ProtectKernelLogs, and
-        # ProtectHostname only as "private". Those lay read-only copies over
-        # bits of /proc, and then the kernel won't let the sandbox mount its
-        # own /proc ("can't mount /proc"), so no shell command can run.
-        # tests/default.nix checks this. They only matter to root anyway:
-        # Bosun has no capabilities at all, /proc/sys is root's to change,
-        # and this kernel keeps its log from non-root.)
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        ReadWritePaths = [
-          home
-          "/var/lib/station/paint"
-          "/var/lib/station/notes"
-          "/var/lib/station/flags"
-          "/var/lib/courier/inbox/jarvis"
-          "/nix/var/nix/daemon-socket"
-        ];
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectKernelModules = true;
-        ProtectControlGroups = true;
-        ProtectClock = true;
-        # "private", not true: true also covers /proc/sys/kernel/hostname and
-        # domainname, which stops the sandbox's /proc just the same. Private
-        # still gives Bosun its own hostname that can't reach the station's.
-        ProtectHostname = "private";
-        RestrictSUIDSGID = true;
-        LockPersonality = true;
-        RestrictRealtime = true;
-        CapabilityBoundingSet = "";
-        AmbientCapabilities = "";
-        IPAddressDeny = privateRanges; # no home network, no tailnet
-
-        # Manners on an 8 GB laptop.
-        MemoryHigh = "2G";
-        MemoryMax = "3G";
-        CPUWeight = 40;
-        IOWeight = 40;
-        Nice = 5;
       };
     };
 
+    # The deckhand: the backup brain, and Bosun's helper the rest of the time.
+    systemd.services.jarvis-deckhand = {
+      description = "The deckhand, Bosun's backup brain and helper";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [
+        "network-online.target"
+        "systemd-tmpfiles-setup.service"
+      ];
+      # Starts once Javi has given it a NanoGPT key (`station brain setup`).
+      unitConfig.ConditionPathExists = keyFile;
+      path = jarvisPath;
+      environment = bosunEnv // {
+        TERM = "dumb";
+        PYTHONUNBUFFERED = "1";
+      };
+      serviceConfig = walls // {
+        ExecStart = "${tools}/bin/station deckhand";
+        Restart = "always";
+        RestartSec = "30s";
+      };
+    };
+
+    # One tiny question to Claude on Bosun's own login: is its usage back?
+    systemd.services.jarvis-probe = {
+      description = "Ask Claude whether Bosun's usage is back";
+      path = jarvisPath;
+      environment = bosunEnv // {
+        TERM = "dumb";
+      };
+      serviceConfig = walls // {
+        Type = "oneshot";
+        ExecStart = "${tools}/bin/station brain probe";
+        TimeoutStartSec = "300s";
+      };
+    };
+
+    # Which brain: every two minutes root looks at Claude-Bosun's screen for
+    # the usage-limit message, or (on the backup) asks the probe.
+    systemd.services.station-brain = {
+      description = "Move Bosun between Claude and the backup brain";
+      path = [
+        pkgs.tmux
+        pkgs.systemd
+        tools
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${tools}/bin/station brain tick";
+      };
+    };
     # The ship's bells: three times a day the station nudges Bosun to keep
     # its watch. Each bell checks the usage budget and the freeze first.
     systemd.services."jarvis-bell@" = {
@@ -360,6 +482,15 @@ in
           Unit = "jarvis-bell@${name}.service";
         };
       }
-    ) bells;
+    ) bells
+    // {
+      station-brain = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "3min";
+          OnUnitActiveSec = "2min";
+        };
+      };
+    };
   };
 }
