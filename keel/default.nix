@@ -26,6 +26,7 @@ in
     ./courier.nix
     ./deploy.nix
     ./logbook.nix
+    ./local-ai.nix
   ];
 
   options.station = {

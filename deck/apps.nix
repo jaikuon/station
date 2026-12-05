@@ -37,6 +37,10 @@
     # talking
     discord
 
+    # local AI: a chat app for the laptop's own Ollama (keel/local-ai.nix),
+    # for when the internet's out
+    alpaca
+
     # desktop basics
     nautilus
     imv # images
