@@ -274,12 +274,14 @@ in
         BindReadOnlyPaths = [ "/etc/station/jarvis-charter.md:${home}/.claude/CLAUDE.md" ];
 
         # Walls. (No namespace or syscall filters: Claude Code's own sandbox
-        # needs user namespaces to work. And no ProtectKernelTunables or
-        # ProtectKernelLogs: they lay read-only copies over parts of /proc,
-        # and then the kernel won't let the sandbox mount its own /proc
-        # ("can't mount /proc"), so no shell command can run. Both only
-        # matter to root: Jarvis has no capabilities at all, /proc/sys is
-        # root's to change, and this kernel keeps its log from non-root.)
+        # needs user namespaces to work. And nothing that covers part of
+        # /proc: no ProtectKernelTunables or ProtectKernelLogs, and
+        # ProtectHostname only as "private". Those lay read-only copies over
+        # bits of /proc, and then the kernel won't let the sandbox mount its
+        # own /proc ("can't mount /proc"), so no shell command can run.
+        # tests/default.nix checks this. They only matter to root anyway:
+        # Jarvis has no capabilities at all, /proc/sys is root's to change,
+        # and this kernel keeps its log from non-root.)
         NoNewPrivileges = true;
         ProtectSystem = "strict";
         ProtectHome = true;
@@ -296,7 +298,10 @@ in
         ProtectKernelModules = true;
         ProtectControlGroups = true;
         ProtectClock = true;
-        ProtectHostname = true;
+        # "private", not true: true also covers /proc/sys/kernel/hostname and
+        # domainname, which stops the sandbox's /proc just the same. Private
+        # still gives Jarvis its own hostname that can't reach the station's.
+        ProtectHostname = "private";
         RestrictSUIDSGID = true;
         LockPersonality = true;
         RestrictRealtime = true;
