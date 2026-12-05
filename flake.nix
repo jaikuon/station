@@ -1,7 +1,7 @@
 {
-  description = "The station: Javi's laptop, kept by Jarvis. Three Watches on NixOS.";
+  description = "The station: Javi's laptop, kept by Bosun. Three Watches on NixOS.";
 
-  # This whole file is keel: Jarvis can't propose changes to it.
+  # This whole file is keel: Bosun can't propose changes to it.
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     home-manager = {

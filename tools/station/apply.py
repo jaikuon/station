@@ -430,7 +430,7 @@ def cmd_approve(args) -> int:
         print("it would throw away what was added here, like this laptop's own disk details.")
         print("Not approving that. Ask Claude to look at the repo's history first.")
         return 1
-    print("\nIf you didn't expect this change, say no and ask Jarvis or Claude about it.")
+    print("\nIf you didn't expect this change, say no and ask Bosun or Claude about it.")
     try:
         answer = input("Type YES to approve and apply it now: ").strip()
     except EOFError:

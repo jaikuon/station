@@ -21,13 +21,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Keel guard (Jarvis's branches may only touch the deck)
+      - name: Keel guard (Bosun's branches may only touch the deck)
         if: startsWith(github.head_ref || github.ref_name, 'jarvis/')
         run: |
           base=$(git merge-base origin/main HEAD)
           keel=$(git diff --name-only --no-renames "$base" HEAD | grep -v -E '^(deck/|paint/|docs/|README\.md$)' || true)
           if [ -n "$keel" ]; then
-            echo "These are keel files, which Jarvis can't change:"
+            echo "These are keel files, which Bosun can't change:"
             echo "$keel"
             exit 1
           fi

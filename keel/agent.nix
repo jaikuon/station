@@ -1,19 +1,19 @@
-# Jarvis: Claude Code running around the clock as an unprivileged user,
+# Bosun: Claude Code running around the clock as an unprivileged user,
 # talking to Javi on Discord. Keel.
 #
 # Walls, from the outside in:
-#   1. The operating system. Jarvis is the `jarvis` user: no admin rights,
+#   1. The operating system. Bosun is the `jarvis` user: no admin rights,
 #      no way into /home, no access to the home network or the tailnet,
 #      and it can only write to its cabin, the paint locker, its courier
 #      inbox and the freeze switch.
 #   2. Claude Code's own sandbox for shell commands: network limited to the
 #      domains below, credentials hidden.
 #   3. Its rules (RULES.md and the charter), loaded read-only.
-#   4. Javi's accounts. Jarvis signs in with Javi's Claude account, but
+#   4. Javi's accounts. Bosun signs in with Javi's Claude account, but
 #      nothing else of his comes with that login: his claude.ai connectors
 #      (Gmail, Drive, calendar...), the plugins and skills on his account,
 #      pages published to it, cloud tasks and remote control are all off.
-# Jarvis runs without permission prompts inside those walls, because an
+# Bosun runs without permission prompts inside those walls, because an
 # unattended session that stops to ask would just sit there until morning.
 {
   config,
@@ -28,7 +28,7 @@ let
 
   home = "/var/lib/jarvis";
 
-  # Claude Code settings for Jarvis, passed with --settings so they outrank
+  # Claude Code settings for Bosun, passed with --settings so they outrank
   # anything in its own (writable) user settings.
   settings = {
     model = cfg.model;
@@ -54,6 +54,8 @@ let
       enabled = true;
       autoAllowBashIfSandboxed = true;
       allowUnsandboxedCommands = false;
+      # If the sandbox can't start, stop rather than run commands without it.
+      failIfUnavailable = true;
       filesystem = {
         allowWrite = [
           home # its cabin (caches, clones, logbook)...
@@ -71,19 +73,26 @@ let
           "~/.claude/channels/discord/.env"
         ];
       };
-      network.allowedDomains = cfg.allowedDomains;
+      network = {
+        allowedDomains = cfg.allowedDomains;
+        # Without this, bypass-permissions mode lets sandboxed commands reach
+        # any host not on the list; with it, everything else is refused.
+        strictAllowlist = true;
+      };
     };
   };
   settingsFile = pkgs.writeText "jarvis-settings.json" (builtins.toJSON settings);
 
-  # A few switches only count in Jarvis's own user settings, not in the file
+  # A few switches only count in Bosun's own user settings, not in the file
   # above: the plugins and skills synced from Javi's claude.ai account. This
   # sets them before every start and keeps everything else in that file
-  # (Claude Code writes to it too). Jarvis itself can't edit it.
+  # (Claude Code writes to it too). Bosun itself can't edit it.
   userSettings = {
     syncClaudeAiPlugins = false;
     syncClaudeAiSkills = false;
     disableClaudeAiConnectors = true;
+    # Also in the file above; the docs list this one for user settings too.
+    sandbox.network.strictAllowlist = true;
   };
   enforceUserSettings = pkgs.writeShellApplication {
     name = "jarvis-user-settings";
@@ -95,7 +104,7 @@ let
       f=${home}/.claude/settings.json
       want=${lib.escapeShellArg (builtins.toJSON userSettings)}
       tmp=$(mktemp "$f.XXXXXX")
-      if [ -s "$f" ] && jq --argjson want "$want" '. + $want' "$f" >"$tmp" 2>/dev/null; then
+      if [ -s "$f" ] && jq --argjson want "$want" '. * $want' "$f" >"$tmp" 2>/dev/null; then
         :
       else
         # Missing, empty or unreadable: keep the old one aside, start fresh.
@@ -108,8 +117,8 @@ let
   };
 
   # Pairing Javi's Discord account with the bot (install/discord-pair.sh).
-  # Who may talk to Jarvis is a wall Jarvis can't move, so this runs from
-  # Javi's terminal with sudo, never through Jarvis.
+  # Who may talk to Bosun is a wall Bosun can't move, so this runs from
+  # Javi's terminal with sudo, never through Bosun.
   discordPair = pkgs.writeShellApplication {
     name = "station-discord-pair";
     runtimeInputs = [
@@ -129,9 +138,13 @@ let
       --channels plugin:discord@claude-plugins-official
   '';
 
+  # Bosun's tools. They go on its service's PATH and in its user profile:
+  # its shell commands start from a login shell, which on NixOS sets PATH
+  # afresh from the profiles, so the service's PATH alone doesn't reach them.
   jarvisPath = with pkgs; [
     claude-code
     bun # the Discord plugin runs on Bun
+    socat # carries the sandbox's traffic to Claude Code's proxy
     tmux
     git
     nix
@@ -176,13 +189,13 @@ in
     model = mkOption {
       type = types.str;
       default = "sonnet";
-      description = "Model for Jarvis's standing session. Sonnet keeps it light on Javi's plan.";
+      description = "Model for Bosun's standing session. Sonnet keeps it light on Javi's plan.";
     };
     dailyBudgetTokens = mkOption {
       type = types.ints.positive;
       default = 600000;
       description = ''
-        Tokens (input + output + cache writes, not cache reads) Jarvis may use
+        Tokens (input + output + cache writes, not cache reads) Bosun may use
         per day before its own scheduled work stops. Javi's messages are always
         answered.
       '';
@@ -219,6 +232,9 @@ in
       discordPair
     ];
 
+    # See jarvisPath: inside its sandbox, Bosun's shell finds tools here.
+    users.users.jarvis.packages = jarvisPath;
+
     environment.etc = {
       "station/jarvis-settings.json".source = settingsFile;
       "station/jarvis.json".text = builtins.toJSON {
@@ -234,19 +250,19 @@ in
       "d ${home}/.claude/channels 0700 jarvis jarvis -"
       "d ${home}/.claude/channels/discord 0700 jarvis jarvis -"
       "f ${home}/.claude/CLAUDE.md 0644 jarvis jarvis -"
-      # Jarvis's working notes start from the template; after that they're its own.
+      # Bosun's working notes start from the template; after that they're its own.
       "C ${home}/work/CLAUDE.md 0640 jarvis jarvis - ${../agent/WORKSPACE.md}"
     ];
 
     systemd.services.jarvis = {
-      description = "Jarvis, keeper of the station";
+      description = "Bosun, keeper of the station";
       wantedBy = [ "multi-user.target" ];
       wants = [ "network-online.target" ];
       after = [
         "network-online.target"
         "systemd-tmpfiles-setup.service"
       ];
-      # Jarvis only starts once the welcome wizard has given it a Discord bot.
+      # Bosun only starts once the welcome wizard has given it a Discord bot.
       unitConfig.ConditionPathExists = "${home}/.claude/channels/discord/.env";
       path = jarvisPath;
       environment = {
@@ -270,7 +286,7 @@ in
         Restart = "always";
         RestartSec = "30s";
 
-        # The charter is mounted read-only, so Jarvis can read it but never rewrite it.
+        # The charter is mounted read-only, so Bosun can read it but never rewrite it.
         BindReadOnlyPaths = [ "/etc/station/jarvis-charter.md:${home}/.claude/CLAUDE.md" ];
 
         # Walls. (No namespace or syscall filters: Claude Code's own sandbox
@@ -280,7 +296,7 @@ in
         # bits of /proc, and then the kernel won't let the sandbox mount its
         # own /proc ("can't mount /proc"), so no shell command can run.
         # tests/default.nix checks this. They only matter to root anyway:
-        # Jarvis has no capabilities at all, /proc/sys is root's to change,
+        # Bosun has no capabilities at all, /proc/sys is root's to change,
         # and this kernel keeps its log from non-root.)
         NoNewPrivileges = true;
         ProtectSystem = "strict";
@@ -300,7 +316,7 @@ in
         ProtectClock = true;
         # "private", not true: true also covers /proc/sys/kernel/hostname and
         # domainname, which stops the sandbox's /proc just the same. Private
-        # still gives Jarvis its own hostname that can't reach the station's.
+        # still gives Bosun its own hostname that can't reach the station's.
         ProtectHostname = "private";
         RestrictSUIDSGID = true;
         LockPersonality = true;
@@ -318,10 +334,10 @@ in
       };
     };
 
-    # The ship's bells: three times a day the station nudges Jarvis to keep
+    # The ship's bells: three times a day the station nudges Bosun to keep
     # its watch. Each bell checks the usage budget and the freeze first.
     systemd.services."jarvis-bell@" = {
-      description = "Ring the %i bell for Jarvis";
+      description = "Ring the %i bell for Bosun";
       path = [
         pkgs.tmux
         tools

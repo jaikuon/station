@@ -1,4 +1,4 @@
-# The station's host file. Keel: Jarvis can't propose changes here.
+# The station's host file. Keel: Bosun can't propose changes here.
 { self, ... }:
 {
   imports = [

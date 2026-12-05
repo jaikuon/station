@@ -10,8 +10,8 @@ let
 in
 {
   # Notice shutdowns that didn't happen cleanly (battery died, frozen, power
-  # button held). The next boot leaves Jarvis a note with the time and the
-  # last log lines, and Jarvis tells Javi.
+  # button held). The next boot leaves Bosun a note with the time and the
+  # last log lines, and Bosun tells Javi.
   systemd.services.station-logbook = {
     description = "Station logbook: record clean and missed shutdowns";
     wantedBy = [ "multi-user.target" ];
@@ -29,7 +29,7 @@ in
     };
   };
 
-  # The paint locker: colours, wallpapers and wording Jarvis may change on its
+  # The paint locker: colours, wallpapers and wording Bosun may change on its
   # own. Data only. `station paint` validates every value before it touches
   # the desktop, and falls back to the defaults if anything is off.
   systemd.tmpfiles.rules = [

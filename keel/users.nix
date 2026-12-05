@@ -22,11 +22,11 @@ in
     ];
   };
 
-  # Jarvis: a system user with no admin rights and no way into /home.
+  # Bosun: a system user with no admin rights and no way into /home.
   users.users.jarvis = {
     isSystemUser = true;
     group = "jarvis";
-    description = "Jarvis, keeper of the station";
+    description = "Bosun, keeper of the station";
     home = "/var/lib/jarvis";
     createHome = true;
     homeMode = "750";

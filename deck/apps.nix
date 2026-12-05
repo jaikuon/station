@@ -1,4 +1,4 @@
-# Javi's apps. Deck: Jarvis may propose additions here.
+# Javi's apps. Deck: Bosun may propose additions here.
 # Chosen from what the laptop's Windows side showed in use (VS Code, Python
 # and Jupyter, .NET, Java), plus everyday desktop basics. Canvas, Office and
 # OneDrive work in the browser.

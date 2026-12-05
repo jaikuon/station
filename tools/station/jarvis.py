@@ -1,8 +1,8 @@
 """`station bell` and `station usage`: the ship's bells and the quartermaster.
 
-Three times a day a bell asks Jarvis to keep its watch. Before ringing, the
-quartermaster checks how much of Javi's Claude plan Jarvis has used today;
-past the budget, Jarvis's own scheduled work stops until tomorrow. Javi's
+Three times a day a bell asks Bosun to keep its watch. Before ringing, the
+quartermaster checks how much of Javi's Claude plan Bosun has used today;
+past the budget, Bosun's own scheduled work stops until tomorrow. Javi's
 messages are always answered.
 """
 
@@ -32,7 +32,7 @@ BELLS = {
 
 
 def usage_on(day: dt.date, projects: Path = PROJECTS) -> dict:
-    """Tokens Jarvis used on `day` (local time), counted from Claude Code's own logs."""
+    """Tokens Bosun used on `day` (local time), counted from Claude Code's own logs."""
     totals = {"input": 0, "output": 0, "cache_write": 0, "cache_read": 0, "messages": 0}
     seen: set[tuple[str, str]] = set()
     if not projects.is_dir():
@@ -128,7 +128,7 @@ def cmd_bell(args) -> int:
     if fz:
         text += f" The station is frozen ({fz.get('reason') or 'no reason given'}): watch, but don't propose anything."
     if not send(text):
-        print("Jarvis isn't running; bell not rung.")
+        print("Bosun isn't running; bell not rung.")
         return 0
     print(f"Rang the {name} bell.")
     return 0

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "station"
 version = "1.0.0"
-description = "Tools for the station: deploys, the courier, the Three Watches, Jarvis's bells"
+description = "Tools for the station: deploys, the courier, the Three Watches, Bosun's bells"
 requires-python = ">=3.11"
 dependencies = ["astral"]
 

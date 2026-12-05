@@ -22,7 +22,7 @@ COURIER = Path(os.environ.get("STATION_COURIER", "/var/lib/courier"))
 ETC = Path(os.environ.get("STATION_ETC", "/etc/station"))
 JARVIS_HOME = Path("/var/lib/jarvis")
 
-# Everything outside these paths is keel: Jarvis can't propose changes to it,
+# Everything outside these paths is keel: Bosun can't propose changes to it,
 # and changes to it wait for the captain's approval on the laptop.
 DECK_PREFIXES = ("deck/", "paint/", "docs/")
 DECK_FILES = ("README.md",)
@@ -158,7 +158,7 @@ def slugify(text: str, limit: int = 40) -> str:
 
 
 def note(kind: str, title: str, body: str = "", data: dict | None = None, urgent: bool = False) -> Path | None:
-    """Leave a note for Jarvis (and the bar). Never fails loudly."""
+    """Leave a note for Bosun (and the bar). Never fails loudly."""
     try:
         NOTES.mkdir(parents=True, exist_ok=True)
         stamp = now().strftime("%Y%m%d-%H%M%S")

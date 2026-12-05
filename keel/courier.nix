@@ -1,7 +1,7 @@
 # The courier: the only thing on the station that can write to GitHub. Keel.
 #
-# It holds a deploy key (added once, by Javi, in the repo's settings). Jarvis
-# never sees that key. Jarvis drops a proposal (a git bundle plus a short
+# It holds a deploy key (added once, by Javi, in the repo's settings). Bosun
+# never sees that key. Bosun drops a proposal (a git bundle plus a short
 # plain-English note) in its inbox; the courier checks it only touches
 # deck/, paint/, docs/ or README.md, then pushes it as a `jarvis/...` branch.
 # A GitHub ruleset stops anyone, the deploy key included, from pushing to
@@ -34,7 +34,7 @@ in
     group = "courier";
     home = "/var/lib/courier";
     createHome = true;
-    homeMode = "751"; # Jarvis may pass through to its inbox, nothing more
+    homeMode = "751"; # Bosun may pass through to its inbox, nothing more
   };
   users.groups.courier = { };
 
@@ -43,7 +43,7 @@ in
     "d /var/lib/courier/.ssh 0700 courier courier -"
     "d /var/lib/courier/inbox 0755 courier courier -"
     # setgid: whatever lands in an inbox belongs to the courier's group, so it
-    # can read it (without this, root's and Jarvis's files were unreadable).
+    # can read it (without this, root's and Bosun's files were unreadable).
     "d /var/lib/courier/inbox/jarvis 2770 jarvis courier -"
     "d /var/lib/courier/inbox/captain 2770 root courier -"
     "d /var/lib/courier/outbox 0755 courier courier -"

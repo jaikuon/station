@@ -1,4 +1,4 @@
-// The station's niri config. Deck: Jarvis may propose changes here.
+// The station's niri config. Deck: Bosun may propose changes here.
 // Colours are not set in this file. They come from the watch file included at
 // the very end, which `station paint` rewrites when the watch changes, and
 // niri reloads on its own.

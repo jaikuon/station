@@ -106,7 +106,7 @@ Done. Welcome aboard (｀・ω・´)ゞ
 
 ## Exam days
 
-- **The day before:** freeze the station (Super+X > Freeze, or tell Jarvis),
+- **The day before:** freeze the station (Super+X > Freeze, or tell Bosun),
   restart into Windows, run Windows Update, run the Honorlock check.
 - **Exam day:** turn the laptop on and tap **F12** > Windows Boot Manager.
   This never depends on Linux.
@@ -114,7 +114,7 @@ Done. Welcome aboard (｀・ω・´)ゞ
 ## If something goes wrong
 
 - **The station won't start after a change:** in the startup menu, pick the
-  second NixOS entry (the previous version), then tell Jarvis or Claude.
+  second NixOS entry (the previous version), then tell Bosun or Claude.
 - **You need Windows right now:** F12 at the Dell logo > Windows Boot Manager.
 - **Windows itself is broken before an exam:** that's a Windows reinstall
   (about an hour from a USB stick made with Microsoft's Media Creation Tool),

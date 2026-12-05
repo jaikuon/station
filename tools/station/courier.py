@@ -1,6 +1,6 @@
 """`station propose` and `station courier`.
 
-Jarvis (or the captain, with sudo) packs a change into a git bundle plus a
+Bosun (or the captain, with sudo) packs a change into a git bundle plus a
 short plain-English note and drops both in the courier's inbox. The courier,
 the only user holding the GitHub deploy key, checks the change and pushes it
 as a branch. A GitHub ruleset keeps main closed to direct pushes, so merging
@@ -83,7 +83,7 @@ def check_paths(repo: Path, base: str, head: str, source: str) -> list[str]:
     if source == "jarvis":
         keel = [p for p in files if not c.is_deck_path(p)]
         if keel:
-            raise Reject("Jarvis can't propose keel changes: " + ", ".join(keel[:8]))
+            raise Reject("Bosun can't propose keel changes: " + ", ".join(keel[:8]))
     count = int(c.git(repo, "rev-list", "--count", f"{base}..{head}").strip())
     if count > 30:
         raise Reject(f"too many commits ({count}); squash them first")
@@ -103,7 +103,7 @@ def check_paths(repo: Path, base: str, head: str, source: str) -> list[str]:
 
 def compare_url(cfg: dict, branch: str, meta: dict, source: str) -> str:
     web = c.repo_urls(cfg)["web"]
-    who = "Jarvis" if source == "jarvis" else "Javi (from the laptop)"
+    who = "Bosun" if source == "jarvis" else "Javi (from the laptop)"
     body = "\n\n".join(
         f"**{label}:** {meta[key]}"
         for key, label in (("what", "What"), ("why", "Why"), ("risk", "Risk"), ("undo", "How to undo"))
@@ -168,7 +168,7 @@ def deliver(meta_path: Path, source: str, cfg: dict) -> dict:
         if not bundle.exists():
             raise Reject("the bundle file is missing")
         if source == "jarvis" and _jarvis_deliveries_today() >= JARVIS_PER_DAY:
-            raise Reject(f"Jarvis already sent {JARVIS_PER_DAY} proposals today")
+            raise Reject(f"Bosun already sent {JARVIS_PER_DAY} proposals today")
         _ensure_mirror(cfg)
         base_ref = f"refs/remotes/origin/{cfg['branch']}"
         verify = c.run(["git", "-C", str(MIRROR), "bundle", "verify", "--quiet", str(bundle)], check=False)
@@ -283,7 +283,7 @@ def cmd_propose(args) -> int:
             c.die("Nothing to propose: this is the same as main.")
         keel = [p for p in files if not c.is_deck_path(p)]
         if keel and not as_captain:
-            c.die("Jarvis can't propose keel changes: " + ", ".join(keel))
+            c.die("Bosun can't propose keel changes: " + ", ".join(keel))
         title = args.title
         if keel:
             print("This proposal changes the keel:")
