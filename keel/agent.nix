@@ -107,6 +107,18 @@ let
     '';
   };
 
+  # Pairing Javi's Discord account with the bot (install/discord-pair.sh).
+  # Who may talk to Jarvis is a wall Jarvis can't move, so this runs from
+  # Javi's terminal with sudo, never through Jarvis.
+  discordPair = pkgs.writeShellApplication {
+    name = "station-discord-pair";
+    runtimeInputs = [
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ../install/discord-pair.sh);
+  };
+
   launcher = pkgs.writeShellScript "jarvis-launch" ''
     set -euo pipefail
     cd ${home}/work
@@ -204,6 +216,7 @@ in
       pkgs.claude-code
       pkgs.bun
       pkgs.tmux
+      discordPair
     ];
 
     environment.etc = {
@@ -261,7 +274,12 @@ in
         BindReadOnlyPaths = [ "/etc/station/jarvis-charter.md:${home}/.claude/CLAUDE.md" ];
 
         # Walls. (No namespace or syscall filters: Claude Code's own sandbox
-        # needs user namespaces to work.)
+        # needs user namespaces to work. And no ProtectKernelTunables or
+        # ProtectKernelLogs: they lay read-only copies over parts of /proc,
+        # and then the kernel won't let the sandbox mount its own /proc
+        # ("can't mount /proc"), so no shell command can run. Both only
+        # matter to root: Jarvis has no capabilities at all, /proc/sys is
+        # root's to change, and this kernel keeps its log from non-root.)
         NoNewPrivileges = true;
         ProtectSystem = "strict";
         ProtectHome = true;
@@ -275,9 +293,7 @@ in
         ];
         PrivateTmp = true;
         PrivateDevices = true;
-        ProtectKernelTunables = true;
         ProtectKernelModules = true;
-        ProtectKernelLogs = true;
         ProtectControlGroups = true;
         ProtectClock = true;
         ProtectHostname = true;

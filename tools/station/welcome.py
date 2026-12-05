@@ -9,6 +9,7 @@ from __future__ import annotations
 import getpass
 import json
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -287,14 +288,50 @@ def discord_problems(token: str, get=discord_get) -> tuple[list[str], list[str]]
     return fine, wrong
 
 
-def saved_discord_token(path: str = DISCORD_ENV) -> str:
+# A terminal in "bracketed paste" mode wraps whatever you paste in these
+# markers. Some programs (Claude Code's screen, for one) turn that mode on and
+# leave it on, so the next hidden prompt saves the markers into the token, and
+# Discord answers 400 to anything that sends it.
+PASTE_MARKERS = re.compile(r"\x1b\[20[01]~")
+TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+NOT_A_TOKEN = (
+    "That doesn't look like a bot token. It should be one long line of letters and\n"
+    "numbers in three parts, with dots between them."
+)
+
+
+def clean_token(raw: str) -> str:
+    """A pasted token without what can come along with it: paste markers,
+    other invisible characters, spaces and line breaks."""
+    text = PASTE_MARKERS.sub("", raw)
+    return "".join(ch for ch in text if ch.isprintable() and not ch.isspace())
+
+
+def looks_like_token(token: str) -> bool:
+    return len(token) >= 50 and TOKEN_SHAPE.fullmatch(token) is not None
+
+
+def saved_discord_token(path: str | None = None) -> str:
+    """The saved token exactly as it is in the file, junk included."""
     try:
-        for line in Path(path).read_text().splitlines():
+        for line in Path(path or DISCORD_ENV).read_text().splitlines():
             if line.startswith("DISCORD_BOT_TOKEN="):
-                return line.split("=", 1)[1].strip()
+                return line.split("=", 1)[1]
     except OSError:
         pass
     return ""
+
+
+def resave_discord_token(token: str, path: str | None = None) -> None:
+    """Put a cleaned token back in place of the saved one, keeping the file's
+    other lines. Written in place, so it keeps its owner (jarvis) and mode."""
+    p = Path(path or DISCORD_ENV)
+    lines = [
+        f"DISCORD_BOT_TOKEN={token}" if line.startswith("DISCORD_BOT_TOKEN=") else line
+        for line in p.read_text().splitlines()
+    ]
+    with open(p, "w") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def cmd_discord_check(args) -> int:
@@ -304,9 +341,19 @@ def cmd_discord_check(args) -> int:
             c.die("Run it with sudo:  sudo station discord-check")
         say("No bot token is saved yet. `station welcome` asks for it in the Discord step.")
         return 1
-    token = saved_discord_token()
+    raw = saved_discord_token()
+    token = clean_token(raw)
     if not token:
         say("The saved bot token is empty. Run `station welcome --redo discord`.")
+        return 1
+    if token != raw:
+        try:
+            resave_discord_token(token)
+        except OSError as err:
+            c.die(f"The saved token has invisible characters in it, and they couldn't be removed ({err}).")
+        print("  ✓ Took out invisible characters that came along when the token was pasted.")
+    if not looks_like_token(token):
+        print("  ✗ " + NOT_A_TOKEN.replace("\n", " ") + " Run `station welcome --redo discord`.")
         return 1
     fine, wrong = discord_problems(token)
     for line in fine:
@@ -333,9 +380,12 @@ def step_discord(state: dict) -> bool:
                  bot to your server (make a private one first if you need to).
             """
         )
-        token = getpass.getpass("Paste the bot token (it stays hidden): ").strip()
-        if len(token) < 50 or any(ch.isspace() for ch in token):
-            say("That doesn't look like a bot token. Run `station welcome` again to retry.")
+        # Turn bracketed paste off first, in case a program left it on.
+        sys.stdout.write("\x1b[?2004l")
+        sys.stdout.flush()
+        token = clean_token(getpass.getpass("Paste the bot token (it stays hidden): "))
+        if not looks_like_token(token):
+            say(NOT_A_TOKEN + "\nRun `station welcome` again to retry.")
             return False
         proc = sh(
             ["sudo", f"{SW}/install", "-o", "jarvis", "-g", "jarvis", "-m", "600", "/dev/stdin", DISCORD_ENV],
@@ -352,15 +402,15 @@ def step_discord(state: dict) -> bool:
     say("Jarvis is starting (about 20 seconds)...")
     time.sleep(20)
     say("Now DM your bot on Discord (say hi). It answers with a pairing code.")
-    code = ask("Type the pairing code here:")
-    if not code.isalnum():
-        say("That code doesn't look right. Run `station welcome` again to retry.")
+    code = ask("Type the pairing code here:").lower()
+    if not re.fullmatch(r"[0-9a-f]{6}", code):
+        say("That code doesn't look right: it's 6 letters and numbers, like 2fb615. Run `station welcome` again to retry.")
         return False
-    for line in (f"/discord:access pair {code}", "/discord:access policy allowlist"):
-        sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "-l", line])
-        sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "Enter"])
-        time.sleep(4)
-    return yes("Send the bot another message. Did Jarvis answer?")
+    # Pairing is done here, not by asking Jarvis: who may talk to it is a wall
+    # it can't move (and a Discord message must never talk it into moving it).
+    if sh(["sudo", f"{SW}/station-discord-pair", code]).returncode != 0:
+        return False
+    return yes("The bot said \"Paired!\"? Now DM it something. Did Jarvis answer?")
 
 
 def step_selftest(state: dict) -> bool:

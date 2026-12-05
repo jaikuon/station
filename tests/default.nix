@@ -33,7 +33,7 @@ in
       '';
 
   install-script = pkgs.runCommand "install-script-check" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-    shellcheck --severity=warning ${../install/install.sh} ${../install/first-watch.sh}
+    shellcheck --severity=warning ${../install/install.sh} ${../install/first-watch.sh} ${../install/discord-pair.sh}
     touch $out
   '';
 }

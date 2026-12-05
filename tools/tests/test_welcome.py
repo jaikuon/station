@@ -64,3 +64,57 @@ def test_saved_token(tmp_path):
     env.write_text("OTHER=1\nDISCORD_BOT_TOKEN=abc.def_ghi\n")
     assert w.saved_discord_token(str(env)) == "abc.def_ghi"
     assert w.saved_discord_token(str(tmp_path / "missing")) == ""
+
+
+# A made-up token with the right shape (three parts, dots between them),
+# built so it doesn't look like a real one to GitHub's secret scanning.
+TOKEN = ".".join(["A" * 26, "b-_9C" + "d" * 1, "E" * 38])
+
+
+def test_clean_token_takes_out_what_pasting_sneaks_in():
+    pasted = f"\x1b[200~{TOKEN}\x1b[201~"
+    assert w.clean_token(pasted) == TOKEN
+    assert w.clean_token(f" {TOKEN}\r\n") == TOKEN
+    assert w.clean_token(f"{TOKEN}\u200b") == TOKEN  # zero-width space
+    assert w.clean_token(TOKEN) == TOKEN
+
+
+def test_token_shape():
+    assert w.looks_like_token(TOKEN)
+    assert not w.looks_like_token("ab" * 32)  # the app's public key, not the bot token
+    assert not w.looks_like_token(TOKEN.replace(".", ""))
+    assert not w.looks_like_token("a.b.c")
+
+
+def test_check_cleans_a_saved_token_in_place(tmp_path, monkeypatch, capsys):
+    env = tmp_path / ".env"
+    env.write_text(f"DISCORD_BOT_TOKEN=\x1b[200~{TOKEN}\x1b[201~\n")
+    env.chmod(0o600)
+    monkeypatch.setattr(w, "DISCORD_ENV", str(env))
+    seen = []
+    monkeypatch.setattr(w, "discord_problems", lambda t: (seen.append(t) or ["ok"], []))
+    assert w.cmd_discord_check(None) == 0
+    assert seen == [TOKEN]
+    assert env.read_text() == f"DISCORD_BOT_TOKEN={TOKEN}\n"
+    assert env.stat().st_mode & 0o777 == 0o600
+    assert "invisible characters" in capsys.readouterr().out
+
+
+def test_check_leaves_a_clean_token_alone(tmp_path, monkeypatch, capsys):
+    env = tmp_path / ".env"
+    env.write_text(f"DISCORD_BOT_TOKEN={TOKEN}\n")
+    before = env.stat().st_mtime_ns
+    monkeypatch.setattr(w, "DISCORD_ENV", str(env))
+    monkeypatch.setattr(w, "discord_problems", lambda t: (["ok"], []))
+    assert w.cmd_discord_check(None) == 0
+    assert env.stat().st_mtime_ns == before
+    assert "invisible" not in capsys.readouterr().out
+
+
+def test_check_stops_at_a_token_of_the_wrong_shape(tmp_path, monkeypatch, capsys):
+    env = tmp_path / ".env"
+    env.write_text("DISCORD_BOT_TOKEN=" + "ab" * 32 + "\n")
+    monkeypatch.setattr(w, "DISCORD_ENV", str(env))
+    monkeypatch.setattr(w, "discord_problems", lambda t: (_ for _ in ()).throw(AssertionError("no network call")))
+    assert w.cmd_discord_check(None) == 1
+    assert "three parts" in capsys.readouterr().out
