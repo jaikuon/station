@@ -6,6 +6,7 @@ on:
   push:
     branches: ["**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,3 +41,31 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           git diff --stat "origin/${{ github.base_ref }}...HEAD" >> "$GITHUB_STEP_SUMMARY"
+
+  # The whole system, built exactly as the laptop would build it. Runs when
+  # main changes (and on demand), so a broken build shows up here instead of
+  # on install day. Not required for merging; the laptop also builds before
+  # it switches.
+  full-build:
+    name: full build
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Make room for a whole system
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost
+          df -h /
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: Build the station
+        run: nix build --print-build-logs --no-link .#nixosConfigurations.station.config.system.build.toplevel
+
+      - name: Keep the versions that built
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flake-lock
+          path: flake.lock
