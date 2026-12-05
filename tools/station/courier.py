@@ -117,6 +117,19 @@ def compare_url(cfg: dict, branch: str, meta: dict, source: str) -> str:
 # --- the courier (runs as `courier`) ------------------------------------------
 
 
+def _hand_to_courier(path: Path) -> None:
+    """Make an inbox file readable by the courier's group. The inboxes are
+    setgid, so this is already true; when root files a proposal it makes sure."""
+    if not c.is_root():
+        return
+    try:
+        import grp
+
+        os.chown(path, -1, grp.getgrnam("courier").gr_gid)
+    except (KeyError, OSError):
+        pass
+
+
 def _mirror_env() -> dict:
     return {"GIT_SSH_COMMAND": c.courier_ssh_command()}
 
@@ -193,6 +206,9 @@ def deliver(meta_path: Path, source: str, cfg: dict) -> dict:
     except subprocess.CalledProcessError as err:
         tail = (err.stderr or str(err)).strip().splitlines()[-3:]
         receipt.update(status="error", reason=" / ".join(tail))
+    except OSError as err:
+        # e.g. a note the courier isn't allowed to read: answer instead of going quiet
+        receipt.update(status="error", reason=f"{type(err).__name__}: {err}")
     finally:
         if (MIRROR / "HEAD").exists():
             c.git(MIRROR, "update-ref", "-d", f"refs/proposals/{stem}", check=False)
@@ -212,12 +228,21 @@ def cmd_courier(args) -> int:
         if not folder.is_dir():
             continue
         for meta_path in sorted(folder.glob("*.json")):
-            receipt = deliver(meta_path, source, cfg)
+            try:
+                receipt = deliver(meta_path, source, cfg)
+            except Exception as err:  # every note gets a receipt, whatever happened
+                receipt = {
+                    "id": meta_path.stem,
+                    "source": source,
+                    "at": c.now_iso(),
+                    "status": "error",
+                    "reason": f"{type(err).__name__}: {err}",
+                }
             c.write_json(OUTBOX / f"{meta_path.stem}.json", receipt)
             for leftover in (meta_path, meta_path.with_suffix(".bundle")):
                 try:
                     leftover.unlink()
-                except FileNotFoundError:
+                except OSError:
                     pass
             print(f"{receipt['id']}: {receipt['status']} {receipt.get('reason', receipt.get('branch', ''))}")
         # bundles whose note never arrived
@@ -291,8 +316,17 @@ def cmd_propose(args) -> int:
     tmp_bundle = inbox / f".{stem}.bundle.tmp"
     c.git(repo, "bundle", "create", "--quiet", str(tmp_bundle), "HEAD", *rev_range[1:])
     os.chmod(tmp_bundle, 0o660)
+    _hand_to_courier(tmp_bundle)
     os.replace(tmp_bundle, bundle)
-    c.write_json(inbox / f"{stem}.json", meta, mode=0o660)
+    note_path = inbox / f"{stem}.json"
+    c.write_json(note_path, meta, mode=0o660)
+    _hand_to_courier(note_path)
+    if as_captain:
+        # Don't rely on the inbox watcher alone: wake the courier now.
+        try:
+            c.run(["systemctl", "start", "--no-block", "courier.service"], check=False)
+        except OSError:
+            pass
 
     receipt_path = OUTBOX / f"{stem}.json"
     print("Handed to the courier, waiting for the receipt...")

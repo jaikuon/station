@@ -159,7 +159,10 @@ def step_github(state: dict) -> bool:
     say("Sending the first watch: this laptop's disk details and pinned versions...")
     proc = sh(["sudo", f"{SW}/station", "propose", "--repo", str(c.REPO_DIR), "--first-watch"])
     if proc.returncode != 0:
-        say("The courier couldn't deliver it. Check the key has write access, then run `station welcome` again.")
+        say(
+            "The courier couldn't deliver it; the reason is just above. If the checklist's\n"
+            "first-watch fix applies, run that; otherwise ask Claude. Then run `station welcome` again."
+        )
         return False
     say(
         f"""

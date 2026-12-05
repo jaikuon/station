@@ -65,3 +65,52 @@ def test_compare_link_is_prefilled():
     url = courier.compare_url({"owner": "jaikuon", "name": "station", "branch": "main"}, "jarvis/softer-bar", meta(), "jarvis")
     assert url.startswith("https://github.com/jaikuon/station/compare/main...jarvis/softer-bar?")
     assert "title=Softer+bar" in url and "Risk" in url
+
+
+def _courier_home(tmp_path, monkeypatch):
+    home = tmp_path / "courier"
+    (home / ".ssh").mkdir(parents=True)
+    (home / ".ssh" / "id_ed25519").write_text("not a real key\n")
+    for name in ("captain", "jarvis"):
+        (home / "inbox" / name).mkdir(parents=True)
+    monkeypatch.setattr(courier, "INBOX", home / "inbox")
+    monkeypatch.setattr(courier, "OUTBOX", home / "outbox")
+    monkeypatch.setattr(courier.c, "COURIER", home)
+    monkeypatch.setattr(courier.c, "username", lambda: "courier")
+    return home
+
+
+def test_unreadable_note_still_gets_a_receipt(tmp_path, monkeypatch):
+    """A note the courier can't open must be answered, not left to time out."""
+    home = _courier_home(tmp_path, monkeypatch)
+    stem = "20261205-034500-first-watch"
+    (home / "inbox" / "captain" / f"{stem}.json").write_text("{}")
+    (home / "inbox" / "captain" / f"{stem}.bundle").write_text("")
+
+    real_read_json = courier.c.read_json
+
+    def locked(path, default=None):
+        if "inbox" in str(path):
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_read_json(path, default)
+
+    monkeypatch.setattr(courier.c, "read_json", locked)
+    courier.cmd_courier(None)
+    receipt = __import__("json").loads((home / "outbox" / f"{stem}.json").read_text())
+    assert receipt["status"] == "error" and "Permission" in receipt["reason"]
+    assert not list((home / "inbox" / "captain").iterdir())
+
+
+def test_unexpected_crash_still_gets_a_receipt(tmp_path, monkeypatch):
+    home = _courier_home(tmp_path, monkeypatch)
+    stem = "20261205-034600-softer-bar"
+    (home / "inbox" / "jarvis" / f"{stem}.json").write_text("{}")
+
+    def boom(meta_path, source, cfg):
+        raise RuntimeError("something odd")
+
+    monkeypatch.setattr(courier, "deliver", boom)
+    courier.cmd_courier(None)
+    receipt = __import__("json").loads((home / "outbox" / f"{stem}.json").read_text())
+    assert receipt["status"] == "error" and "something odd" in receipt["reason"]
+    assert receipt["source"] == "jarvis"
