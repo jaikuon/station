@@ -285,13 +285,20 @@ in
       description = "Model for Bosun's standing session. Sonnet keeps it light on Javi's plan.";
     };
     deckhand = {
-      dailyRuns = mkOption {
+      weeklyTokens = mkOption {
         type = types.ints.positive;
-        default = 150;
+        default = 40000000;
         description = ''
-          Jobs from Bosun the deckhand runs per day on NanoGPT (each run can
-          make many requests). Javi's messages and the watches don't count.
+          NanoGPT tokens the deckhand may use per week (Monday to Monday,
+          UTC) before it stops its own work: jobs and watches. Javi's
+          subscription allows about 60M; the rest stays his. Javi's messages
+          are always answered.
         '';
+      };
+      jobTokens = mkOption {
+        type = types.ints.positive;
+        default = 20000000;
+        description = "Of those, how many the jobs Bosun hands over may use.";
       };
       compactWindow = mkOption {
         type = types.ints.positive;
@@ -353,7 +360,7 @@ in
       "station/deckhand-settings.json".text = builtins.toJSON deckhandSettings;
       "station/jarvis-probe-settings.json".text = builtins.toJSON probeSettings;
       "station/deckhand.json".text = builtins.toJSON {
-        inherit (cfg.deckhand) dailyRuns compactWindow;
+        inherit (cfg.deckhand) weeklyTokens jobTokens compactWindow;
       };
     };
 

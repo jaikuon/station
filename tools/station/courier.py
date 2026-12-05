@@ -101,8 +101,7 @@ def check_paths(repo: Path, base: str, head: str, source: str) -> list[str]:
     return files
 
 
-def compare_url(cfg: dict, branch: str, meta: dict, source: str) -> str:
-    web = c.repo_urls(cfg)["web"]
+def pr_body(meta: dict, source: str) -> str:
     who = "Bosun" if source == "jarvis" else "Javi (from the laptop)"
     body = "\n\n".join(
         f"**{label}:** {meta[key]}"
@@ -110,7 +109,12 @@ def compare_url(cfg: dict, branch: str, meta: dict, source: str) -> str:
         if meta.get(key)
     )
     body += f"\n\n_Proposed by {who} through the station courier. Checks must pass before merging._"
-    query = urllib.parse.urlencode({"expand": "1", "title": meta["title"], "body": body[:4000]})
+    return body[:4000]
+
+
+def compare_url(cfg: dict, branch: str, meta: dict, source: str) -> str:
+    web = c.repo_urls(cfg)["web"]
+    query = urllib.parse.urlencode({"expand": "1", "title": meta["title"], "body": pr_body(meta, source)})
     return f"{web}/compare/{cfg['branch']}...{urllib.parse.quote(branch)}?{query}"
 
 
@@ -193,6 +197,24 @@ def deliver(meta_path: Path, source: str, cfg: dict) -> dict:
             raise Reject("the proposal isn't based on the latest main; fetch and rebase")
         files = check_paths(MIRROR, base, head, source)
         branch = f"{'jarvis' if source == 'jarvis' else 'captain'}/{meta['slug']}"
+        # One empty commit on top carries the pull request's title and text;
+        # GitHub's courier workflow opens the pull request from it.
+        ident = {
+            "GIT_AUTHOR_NAME": "Station courier",
+            "GIT_AUTHOR_EMAIL": "courier@station.invalid",
+            "GIT_COMMITTER_NAME": "Station courier",
+            "GIT_COMMITTER_EMAIL": "courier@station.invalid",
+        }
+        head = c.git(
+            MIRROR,
+            "commit-tree",
+            f"{head}^{{tree}}",
+            "-p",
+            head,
+            "-m",
+            f"Proposal: {meta['title']}\n\n{pr_body(meta, source)}",
+            env=ident,
+        ).strip()
         c.git(MIRROR, "push", "--quiet", "--force", ssh_url, f"{head}:refs/heads/{branch}", env=push_env)
         receipt.update(
             status="delivered",
@@ -336,7 +358,11 @@ def cmd_propose(args) -> int:
             if receipt.get("status") == "delivered":
                 print(f"Delivered to {receipt.get('branch')}.")
                 if not meta["first_watch"]:  # the first watch goes straight to main
-                    print(f"Open this to create the pull request:\n{receipt.get('url')}")
+                    print(
+                        "GitHub opens the pull request by itself once checks pass. Bosun's changes that only "
+                        "touch docs/ or paint/ then merge themselves; everything else waits for Javi.\n"
+                        f"(If no pull request shows up, this link makes one: {receipt.get('url')})"
+                    )
                 return 0
             print(f"Not delivered ({receipt.get('status')}): {receipt.get('reason')}")
             return 1

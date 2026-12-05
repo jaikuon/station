@@ -1,0 +1,69 @@
+# Keel. When a courier branch (jarvis/* from Bosun, captain/* from Javi on
+# the laptop) passes "checks", this opens its pull request, so nobody has to.
+# Bosun's branches that only change docs/ or paint/ then merge themselves:
+# docs are text, and paint is values the station checks before it uses them.
+# Everything else, deck/ included (it's code that runs as Javi), waits for
+# Javi to merge.
+#
+# It runs from main's copy of this file, never a branch's, so a branch can't
+# change these rules for itself. It never checks out or runs branch code.
+# Needs, once: Settings > Actions > General > "Allow GitHub Actions to create
+# and approve pull requests".
+name: courier
+
+on:
+  workflow_run:
+    workflows: ["checks"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'jarvis/') ||
+       startsWith(github.event.workflow_run.head_branch, 'captain/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Open the pull request
+        run: |
+          set -euo pipefail
+          now=$(gh api "repos/$REPO/branches/$BRANCH" --jq .commit.sha)
+          if [ "$now" != "$SHA" ]; then
+            echo "The branch has moved on since this check; the newer run handles it."
+            exit 0
+          fi
+          pr=$(gh pr list -R "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            msg=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.message)
+            title=$(printf '%s\n' "$msg" | head -n 1 | sed 's/^Proposal: //')
+            body=$(printf '%s\n' "$msg" | tail -n +3)
+            url=$(gh pr create -R "$REPO" --base main --head "$BRANCH" --title "$title" --body "$body")
+            pr=${url##*/}
+          fi
+          echo "PR=$pr" >> "$GITHUB_ENV"
+
+      - name: Merge it if it's Bosun's and only touches docs/ and paint/
+        if: startsWith(github.event.workflow_run.head_branch, 'jarvis/')
+        run: |
+          set -euo pipefail
+          # Old names too, so moving a file out of deck/ doesn't count as docs.
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          others=$(printf '%s\n' "$files" | grep -v -E '^(docs|paint)/' || true)
+          if [ -z "$files" ] || [ -n "$others" ]; then
+            echo "Touches more than docs/ and paint/, so it waits for Javi:"
+            printf '%s\n' "$others"
+            exit 0
+          fi
+          gh pr merge "$PR" -R "$REPO" --squash --delete-branch --match-head-commit "$SHA"
