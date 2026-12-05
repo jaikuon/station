@@ -13,7 +13,9 @@ import subprocess
 import sys
 import textwrap
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from . import common as c
@@ -215,32 +217,137 @@ def step_claude(state: dict) -> bool:
     return yes("Did the Claude sign-in work?")
 
 
-def step_discord(state: dict) -> bool:
-    say(
-        """
-        Jarvis talks to you through a Discord bot that only you can message.
+DISCORD_API = "https://discord.com/api/v10"
+# Application flags: GATEWAY_MESSAGE_CONTENT, and the _LIMITED one that small
+# (unverified) bots get when the switch is on in the Developer Portal.
+MESSAGE_CONTENT_FLAGS = (1 << 18) | (1 << 19)
 
-          1. Open https://discord.com/developers/applications > New Application,
-             name it Jarvis.
-          2. Bot (left menu): turn on "Message Content Intent", save, then
-             Reset Token and copy the token.
-          3. OAuth2 > URL Generator: tick "bot", then View Channels, Send Messages,
-             Send Messages in Threads, Create Public Threads, Read Message History,
-             Attach Files, Add Reactions. Open the link at the bottom and add the
-             bot to your server (make a private one first if you need to).
-        """
+
+def discord_get(token: str, path: str):
+    """One Discord API call: (HTTP status or 0, parsed JSON or None, error text)."""
+    req = urllib.request.Request(
+        DISCORD_API + path,
+        headers={
+            "Authorization": f"Bot {token}",
+            # Discord asks bots to say who they are; its firewall may refuse
+            # Python's default user agent.
+            "User-Agent": "DiscordBot (https://github.com/jaikuon/station, 1.0)",
+        },
     )
-    token = getpass.getpass("Paste the bot token (it stays hidden): ").strip()
-    if len(token) < 50 or any(ch.isspace() for ch in token):
-        say("That doesn't look like a bot token. Run `station welcome` again to retry.")
-        return False
-    proc = sh(
-        ["sudo", f"{SW}/install", "-o", "jarvis", "-g", "jarvis", "-m", "600", "/dev/stdin", DISCORD_ENV],
-        input=f"DISCORD_BOT_TOKEN={token}\n",
-    )
-    del token
-    if proc.returncode != 0:
-        return False
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, json.loads(r.read().decode() or "null"), ""
+    except urllib.error.HTTPError as e:
+        return e.code, None, ""
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        return 0, None, str(getattr(e, "reason", e))
+
+
+def discord_problems(token: str, get=discord_get) -> tuple[list[str], list[str]]:
+    """Ask Discord about a bot token: (what's fine, what's wrong), in plain words."""
+    fine: list[str] = []
+    wrong: list[str] = []
+    status, me, err = get(token, "/users/@me")
+    if status == 0:
+        wrong.append(f"Couldn't reach Discord ({err}). Check the internet connection and try again.")
+        return fine, wrong
+    if status == 401:
+        wrong.append(
+            "Discord says this bot token is wrong or out of date. In the Developer Portal: "
+            "Bot > Reset Token, copy the new one, then run `station welcome --redo discord`."
+        )
+        return fine, wrong
+    if status != 200 or not isinstance(me, dict):
+        wrong.append(f"Discord answered {status} when asked who the bot is. Try again in a minute.")
+        return fine, wrong
+    fine.append(f"The token works: the bot is \"{me.get('username', '?')}\".")
+
+    status, app, err = get(token, "/applications/@me")
+    if status == 200 and isinstance(app, dict):
+        if int(app.get("flags") or 0) & MESSAGE_CONTENT_FLAGS:
+            fine.append("Message Content Intent is on.")
+        else:
+            wrong.append(
+                "Message Content Intent is off. Developer Portal > Bot > turn on "
+                "Message Content Intent > Save Changes (the bar at the bottom)."
+            )
+    else:
+        wrong.append(f"Couldn't read the bot's settings (Discord answered {status or err}).")
+
+    status, guilds, err = get(token, "/users/@me/guilds")
+    if status == 200 and isinstance(guilds, list):
+        if guilds:
+            names = ", ".join(str(g.get("name", "?")) for g in guilds[:3])
+            fine.append(f"It's in your server: {names}.")
+        else:
+            wrong.append(
+                "The bot isn't in any server yet, so you can't DM it. Open the OAuth2 "
+                "URL Generator link and add it to your server."
+            )
+    return fine, wrong
+
+
+def saved_discord_token(path: str = DISCORD_ENV) -> str:
+    try:
+        for line in Path(path).read_text().splitlines():
+            if line.startswith("DISCORD_BOT_TOKEN="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def cmd_discord_check(args) -> int:
+    """`sudo station discord-check`: is the keeper's bot set up right on Discord's side?"""
+    if not os.access(DISCORD_ENV, os.R_OK):
+        if not c.is_root():
+            c.die("Run it with sudo:  sudo station discord-check")
+        say("No bot token is saved yet. `station welcome` asks for it in the Discord step.")
+        return 1
+    token = saved_discord_token()
+    if not token:
+        say("The saved bot token is empty. Run `station welcome --redo discord`.")
+        return 1
+    fine, wrong = discord_problems(token)
+    for line in fine:
+        print(f"  ✓ {line}")
+    for line in wrong:
+        print(f"  ✗ {line}")
+    return 1 if wrong else 0
+
+
+def step_discord(state: dict) -> bool:
+    have_token = sh(["sudo", f"{SW}/test", "-s", DISCORD_ENV]).returncode == 0
+    if not (have_token and yes("A bot token is already saved. Keep using it?")):
+        say(
+            """
+            Jarvis talks to you through a Discord bot that only you can message.
+
+              1. Open https://discord.com/developers/applications > New Application,
+                 name it "station" (a placeholder: the keeper picks its own name).
+              2. Bot (left menu): turn on "Message Content Intent", Save Changes,
+                 then Reset Token and copy the token.
+              3. OAuth2 > URL Generator: tick "bot", then View Channels, Send Messages,
+                 Send Messages in Threads, Create Public Threads, Read Message History,
+                 Attach Files, Add Reactions. Open the link at the bottom and add the
+                 bot to your server (make a private one first if you need to).
+            """
+        )
+        token = getpass.getpass("Paste the bot token (it stays hidden): ").strip()
+        if len(token) < 50 or any(ch.isspace() for ch in token):
+            say("That doesn't look like a bot token. Run `station welcome` again to retry.")
+            return False
+        proc = sh(
+            ["sudo", f"{SW}/install", "-o", "jarvis", "-g", "jarvis", "-m", "600", "/dev/stdin", DISCORD_ENV],
+            input=f"DISCORD_BOT_TOKEN={token}\n",
+        )
+        del token
+        if proc.returncode != 0:
+            return False
+    say("Checking the bot with Discord...")
+    while sh(["sudo", f"{SW}/station", "discord-check"]).returncode != 0:
+        if not yes("Fixed that? Check again?"):
+            return False
     sh(["sudo", f"{SW}/systemctl", "restart", "jarvis.service"])
     say("Jarvis is starting (about 20 seconds)...")
     time.sleep(20)

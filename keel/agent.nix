@@ -9,6 +9,10 @@
 #   2. Claude Code's own sandbox for shell commands: network limited to the
 #      domains below, credentials hidden.
 #   3. Its rules (RULES.md and the charter), loaded read-only.
+#   4. Javi's accounts. Jarvis signs in with Javi's Claude account, but
+#      nothing else of his comes with that login: his claude.ai connectors
+#      (Gmail, Drive, calendar...), the plugins and skills on his account,
+#      pages published to it, cloud tasks and remote control are all off.
 # Jarvis runs without permission prompts inside those walls, because an
 # unattended session that stops to ask would just sit there until morning.
 {
@@ -30,6 +34,10 @@ let
     model = cfg.model;
     enabledPlugins."discord@claude-plugins-official" = true;
     cleanupPeriodDays = 90;
+    # Wall 4: none of Javi's account comes along with the login.
+    disableClaudeAiConnectors = true;
+    enableArtifact = false;
+    disableRemoteControl = true;
     permissions = {
       deny = [
         "Read(/${home}/.claude/.credentials.json)"
@@ -37,6 +45,8 @@ let
         "Edit(/${home}/.claude/**)" # can't edit its own settings, plugins or charter
         "Edit(/${home}/.claude.json)"
         "WebFetch" # reading the web goes through the sandboxed shell, limited to the domains below
+        "Artifact" # no pages published to Javi's claude.ai account
+        "RemoteTrigger" # no cloud tasks on Javi's account
       ];
       denyInsteadOfPrompting = true;
     };
@@ -65,6 +75,37 @@ let
     };
   };
   settingsFile = pkgs.writeText "jarvis-settings.json" (builtins.toJSON settings);
+
+  # A few switches only count in Jarvis's own user settings, not in the file
+  # above: the plugins and skills synced from Javi's claude.ai account. This
+  # sets them before every start and keeps everything else in that file
+  # (Claude Code writes to it too). Jarvis itself can't edit it.
+  userSettings = {
+    syncClaudeAiPlugins = false;
+    syncClaudeAiSkills = false;
+    disableClaudeAiConnectors = true;
+  };
+  enforceUserSettings = pkgs.writeShellApplication {
+    name = "jarvis-user-settings";
+    runtimeInputs = [
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    text = ''
+      f=${home}/.claude/settings.json
+      want=${lib.escapeShellArg (builtins.toJSON userSettings)}
+      tmp=$(mktemp "$f.XXXXXX")
+      if [ -s "$f" ] && jq --argjson want "$want" '. + $want' "$f" >"$tmp" 2>/dev/null; then
+        :
+      else
+        # Missing, empty or unreadable: keep the old one aside, start fresh.
+        if [ -e "$f" ]; then mv -f "$f" "$f.unreadable"; fi
+        printf '%s\n' "$want" >"$tmp"
+      fi
+      chmod 0600 "$tmp"
+      mv -f "$tmp" "$f"
+    '';
+  };
 
   launcher = pkgs.writeShellScript "jarvis-launch" ''
     set -euo pipefail
@@ -199,6 +240,9 @@ in
         HOME = home;
         LANG = "C.UTF-8";
         TERM = "xterm-256color";
+        # Wall 4 again, in case a settings file is ever missed.
+        ENABLE_CLAUDEAI_MCP_SERVERS = "false";
+        CLAUDE_CODE_DISABLE_ARTIFACT = "1";
       };
       serviceConfig = {
         User = "jarvis";
@@ -207,6 +251,7 @@ in
         WorkingDirectory = "${home}/work";
         RuntimeDirectory = "jarvis";
         RuntimeDirectoryMode = "0750";
+        ExecStartPre = "${enforceUserSettings}/bin/jarvis-user-settings";
         ExecStart = "${pkgs.tmux}/bin/tmux -S /run/jarvis/tmux.sock new-session -d -s jarvis -x 220 -y 50 ${launcher}";
         ExecStop = "${pkgs.tmux}/bin/tmux -S /run/jarvis/tmux.sock kill-server";
         Restart = "always";
