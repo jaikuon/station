@@ -88,7 +88,10 @@ def config() -> dict:
     turns = {"dm": 40, "bell": 60, "job": 60}
     turns.update(cfg.get("maxTurns") or {})
     return {
-        "dailyRuns": int(cfg.get("dailyRuns", 150)),
+        # NanoGPT's subscription allows about 60M input-token units a week
+        # (reset Monday 00:00 UTC). The deckhand leaves the rest for Javi.
+        "weeklyTokens": int(cfg.get("weeklyTokens", 40_000_000)),
+        "jobTokens": int(cfg.get("jobTokens", 20_000_000)),
         "maxTurns": turns,
         "compactWindow": int(cfg.get("compactWindow", 100000)),
     }
@@ -300,6 +303,20 @@ def claude_cmd(prompt: str, model: str, primer: str, turns: int, resume: str | N
     return cmd
 
 
+def usage_tokens(data: dict) -> int:
+    """Everything a run sent and got back, counted the way an allowance would
+    count it at worst (cache reads in full)."""
+    u = data.get("usage") or {}
+    keys = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+    return sum(int(u.get(k) or 0) for k in keys)
+
+
+def week_start(now=None) -> str:
+    """The Monday (UTC) NanoGPT's week starts on."""
+    today = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).date()
+    return (today - dt.timedelta(days=today.weekday())).isoformat()
+
+
 def outcome(stdout: str, stderr: str, code: int) -> tuple[bool, str, str | None]:
     """(worked, text, session id) from a `claude -p --output-format json` run."""
     data = brain.parse_result(stdout)
@@ -322,15 +339,17 @@ class Runner:
         model = brain.model()
         cfg = config()
         plain = bool(self.st.get("plain"))
+        spent = 0
         for attempt in range(2):
             cmd = claude_cmd(prompt, model, primer.format(model=model), cfg["maxTurns"][kind], resume, new_session)
-            ok, text, sid = self._once(cmd, claude_env(model, plain, cfg["compactWindow"]), typing)
+            ok, text, sid, tokens = self._once(cmd, claude_env(model, plain, cfg["compactWindow"]), typing)
+            spent += tokens
             if ok or attempt or plain or not INCOMPATIBLE.search(text):
                 break
             plain = self.st["plain"] = True  # ask again without reasoning settings
             self.save()
             say("NanoGPT refused Claude Code's reasoning settings; trying again without them.")
-        self._count()
+        self._count(kind, spent)
         return ok, text, sid
 
     def _once(self, cmd, env, typing):
@@ -349,24 +368,27 @@ class Runner:
                     if time.monotonic() - started > RUN_TIMEOUT:
                         proc.kill()
                         out, err = proc.communicate()
-                        return False, "took more than 30 minutes, so I stopped it", None
-            return outcome(out, err, proc.returncode)
+                        return False, "took more than 30 minutes, so I stopped it", None, 0
+            return (*outcome(out, err, proc.returncode), usage_tokens(brain.parse_result(out)))
         except OSError as e:
-            return False, str(e), None
+            return False, str(e), None, 0
         finally:
             BUSY.unlink(missing_ok=True)
 
-    def _count(self) -> None:
-        today = c.now().date().isoformat()
-        runs = self.st.setdefault("runs", {})
-        runs[today] = runs.get(today, 0) + 1
-        for day in list(runs):
-            if day < (c.now().date() - dt.timedelta(days=7)).isoformat():
-                del runs[day]
+    def _count(self, kind: str, tokens: int) -> None:
+        week = self.st.get("week") or {}
+        if week.get("start") != week_start():
+            week = {"start": week_start(), "all": 0, "job": 0, "runs": 0}
+        week["all"] = week.get("all", 0) + tokens
+        week["runs"] = week.get("runs", 0) + 1
+        if kind == "job":
+            week["job"] = week.get("job", 0) + tokens
+        self.st["week"] = week
         self.save()
 
-    def runs_today(self) -> int:
-        return (self.st.get("runs") or {}).get(c.now().date().isoformat(), 0)
+    def used(self, kind: str = "all") -> int:
+        week = self.st.get("week") or {}
+        return int(week.get(kind, 0)) if week.get("start") == week_start() else 0
 
 
 def log(kind: str, title: str, body: str) -> None:
@@ -396,7 +418,14 @@ class Deckhand:
             say(f"Couldn't save state: {e}")
 
     def fallback(self, prompt: str, typing=None, kind: str = "dm") -> tuple[bool, str]:
-        """One turn of Bosun-on-GLM, keeping the conversation of this stretch."""
+        """One turn of Bosun-on-GLM, keeping the conversation of the day.
+
+        A fresh conversation each day keeps every request small (each one
+        resends the whole conversation); notes carry over in ~/work."""
+        today = c.now().date().isoformat()
+        if self.st.get("sessionDay") != today:
+            self.st["session"] = None
+            self.st["sessionDay"] = today
         sid = self.st.get("session")
         ok, text, new_sid = self.runner.run(prompt, kind, FALLBACK_PRIMER, resume=sid, new_session=None if sid else str(uuid.uuid4()), typing=typing)
         if not ok and sid and "No conversation found" in text:
@@ -450,6 +479,9 @@ class Deckhand:
                 bell.unlink(missing_ok=True)
             if not text:
                 continue
+            if self.runner.used() >= config()["weeklyTokens"]:
+                log("bell", bell.name, "skipped: the backup brain's share of this week's NanoGPT allowance is spent")
+                continue
             ok, reply = self.fallback(text + GLM_BELL_NOTE, kind="bell")
             log("bell", bell.name, reply if ok else "(failed) " + reply)
             if ok and reply.strip() != "QUIET":
@@ -461,8 +493,9 @@ class Deckhand:
         jobs = sorted(QUEUE.glob("*.md"))
         if not jobs:
             return False
-        if self.runner.runs_today() >= config()["dailyRuns"]:
-            return False
+        cfg = config()
+        if self.runner.used("job") >= cfg["jobTokens"] or self.runner.used() >= cfg["weeklyTokens"]:
+            return False  # the week's share for Bosun's jobs is spent; they wait for Monday
         job = jobs[0]
         try:
             task = job.read_text()

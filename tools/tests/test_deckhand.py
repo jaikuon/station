@@ -107,16 +107,16 @@ class FakeRunner(d.Runner):
 def test_runner_retries_without_reasoning_settings(monkeypatch):
     monkeypatch.setattr(d.brain, "model", lambda: "m")
     st = {}
-    r = FakeRunner(st, [(False, "400 Input tag 'adaptive' found", None), (True, "fine", "s")])
+    r = FakeRunner(st, [(False, "400 Input tag 'adaptive' found", None, 500), (True, "fine", "s", 1500)])
     assert r.run("hi", "dm", "{model}") == (True, "fine", "s")
     assert "MAX_THINKING_TOKENS" not in r.envs[0] and r.envs[1]["MAX_THINKING_TOKENS"] == "0"
     assert st["plain"] is True
-    assert r.runs_today() == 1
+    assert r.used() == 2000 and r.used("job") == 0
 
 
 def test_runner_doesnt_retry_other_errors(monkeypatch):
     monkeypatch.setattr(d.brain, "model", lambda: "m")
-    r = FakeRunner({}, [(False, "401 invalid key", None)])
+    r = FakeRunner({}, [(False, "401 invalid key", None, 0)])
     assert r.run("hi", "job", "{model}")[0] is False
     assert len(r.envs) == 1
 
@@ -130,9 +130,35 @@ def test_jobs_go_through_the_queue(tmp_path, monkeypatch):
     (tmp_path / "queue" / "draft.md").write_text("Write three captions.")
     hand = d.Deckhand.__new__(d.Deckhand)
     hand.st = {}
-    hand.runner = FakeRunner(hand.st, [(True, "1. a\n2. b\n3. c", "s")])
+    hand.runner = FakeRunner(hand.st, [(True, "1. a\n2. b\n3. c", "s", 1000)])
     assert hand.do_job()
     assert (tmp_path / "done" / "draft.md").read_text().startswith("1. a")
     assert (tmp_path / "done" / "draft.task.md").exists()
     assert not (tmp_path / "queue" / "draft.md").exists()
     assert not hand.do_job()
+
+
+def test_usage_and_weeks():
+    import datetime as dt
+
+    data = {"usage": {"input_tokens": 10, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 5, "output_tokens": 20}}
+    assert d.usage_tokens(data) == 1035
+    sunday_night_ny = dt.datetime(2026, 12, 6, 23, 30, tzinfo=dt.timezone(dt.timedelta(hours=-5)))
+    assert d.week_start(sunday_night_ny) == "2026-12-07"  # already Monday in UTC
+
+
+def test_jobs_wait_when_the_weeks_share_is_spent(tmp_path, monkeypatch):
+    for name in ("QUEUE", "DONE", "LOG", "BELLS"):
+        monkeypatch.setattr(d, name, tmp_path / name.lower())
+    monkeypatch.setattr(d, "CONFIG", tmp_path / "cfg.json")
+    (tmp_path / "cfg.json").write_text('{"jobTokens": 1000, "weeklyTokens": 5000}')
+    (tmp_path / "queue").mkdir()
+    (tmp_path / "queue" / "a.md").write_text("task")
+    hand = d.Deckhand.__new__(d.Deckhand)
+    hand.st = {"week": {"start": d.week_start(), "all": 1200, "job": 1200}}
+    hand.runner = FakeRunner(hand.st, [])
+    assert not hand.do_job()
+    assert (tmp_path / "queue" / "a.md").exists()
+    hand.st["week"]["start"] = "2000-01-03"  # a new week
+    hand.runner.results = [(True, "done", "s", 10)]
+    assert hand.do_job()

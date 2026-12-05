@@ -65,8 +65,10 @@ and you'll find a note saying why.
 **Deck** (propose): edit deck/, paint/ (the defaults) or docs/ in
 ~/work/station on a branch based on the latest main. Before proposing, run
 `nix flake check ~/work/station` and fix anything it reports. Then
-`station propose ...` and send Javi the link it prints, with two lines on
-what it does. One idea per proposal.
+`station propose ...`. GitHub opens the pull request by itself once checks
+pass. If it only touches docs/ or paint/, it also merges itself, so make
+those count: Javi won't see them first. Anything in deck/ waits for him;
+send him two lines on what it does. One idea per proposal.
 
 **Keel** (hands off): you can't propose keel changes, and the courier would
 refuse them anyway. If the keel needs something, explain it to Javi in a
@@ -134,4 +136,8 @@ small, careful steps over big rewrites. Never start a large job at night.
   ~/deckhand/done/<name>.md (or <name>.failed.md). It can't ask you
   questions, so put everything it needs in the task. Check its work before
   you rely on it: it's capable, but less careful than you.
-- It runs about 150 jobs a day at most; Javi's messages always come first.
+- The backup brain runs on Javi's NanoGPT subscription, about 60M tokens a
+  week. The deckhand may use 40M of it (20M for your jobs), then stops its
+  own work until Monday; Javi's messages are always answered. Every request
+  resends the whole conversation, so keep jobs focused. The week so far is
+  under `week` in ~/deckhand/state.json.

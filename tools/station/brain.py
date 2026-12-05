@@ -377,6 +377,14 @@ def cmd_status() -> int:
         waiting = 0
     if waiting:
         print(f"Deckhand jobs waiting: {waiting}")
+    week = (c.read_json(dh / "state.json", {}) or {}).get("week")  # readable with sudo
+    if week:
+        cfg = c.read_json(c.ETC / "deckhand.json", {}) or {}
+        print(
+            f"Deckhand this week (from {week.get('start')}): {week.get('all', 0) / 1e6:.1f}M of "
+            f"{cfg.get('weeklyTokens', 40_000_000) / 1e6:.0f}M NanoGPT tokens "
+            f"(jobs {week.get('job', 0) / 1e6:.1f}M of {cfg.get('jobTokens', 20_000_000) / 1e6:.0f}M)"
+        )
     return 0
 
 
