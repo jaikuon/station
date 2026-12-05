@@ -20,26 +20,35 @@ PC. Measure before relying on them, and write the real numbers in here.
   his usage. Bulk work (drafts, captions, images, video, voice) belongs on
   the PC's local models, which cost nothing per use.
 
-## Language models (12 GB card, 4-bit GGUF)
+## Language models (12 GB card, 16 GB RAM)
 
-- **Agents and tool calling: Qwen3.7-Plus** (MoE, about 25-30B total, 7-8B
-  active). q4_K_M is about 8 GB plus context; about 40 tokens/s on a 3060 in
-  community runs. Best tool-calling and coding scores of the 12 GB options.
-- **Writing, summaries, chat: Gemma 4 12B.** q4_K_M about 7-8 GB, about 40
-  tokens/s. Also reads images.
-- **Already installed: Qwen 3.5 9B** (about 7 GB). Keep it as the default
-  until the others are tested.
-- **Fast and light: LFM2.5 8B-A1B** (about 5.5 GB, very fast) for lots of
-  small, simple jobs.
-- **Hermes 4** starts at 14B: fits at 4-bit with little room left for
-  context.
-- **Uncensored:** "abliterated" builds (refusals removed) of the models
-  above, for example huihui_ai's on Hugging Face and Ollama. Check them on
-  the UGI leaderboard (Hugging Face space `DontPlanToEnd/UGI-Leaderboard`):
-  W/10 is how willing a model is to answer, NatInt is whether it's still
-  smart. Abliteration often costs some intelligence, so test before
-  switching.
-- Long agent runs (past about 20 turns) overflow 12 GB at full context:
+Javi's goal is general intelligence and reasoning, not just coding, and
+uncensored ("abliterated": refusals removed) builds are fine. Abliteration
+often costs a little intelligence, so compare on the UGI leaderboard
+(Hugging Face space `DontPlanToEnd/UGI-Leaderboard`: W/10 is willingness,
+NatInt is whether it's still smart) and test before switching.
+
+- **Start here: Gemma 4 12B** (dense). Q4_K_M is about 7-8 GB, so it fits
+  entirely on the card with room for context: fast and steady. Look for an
+  abliterated build of it.
+- **Stronger, at a cost: Qwen3.6-35B-A3B** (MoE: 35B total, 3B active).
+  The abliterated build is `huihui_ai/Qwen3.6-abliterated:35b` on Ollama.
+  On a 3060 it measured about 39 tokens/s at Q4_K_M (22 GB) and 23 at
+  IQ3_XXS (13 GB), with the experts in system RAM (`--n-cpu-moe 24`). Those
+  runs had 32 GB of RAM or more; with 16 GB it will swap, so try IQ3_XXS
+  and watch memory. 32 GB in the PC is what unlocks this one.
+- **Already installed: Qwen 3.5 9B** (about 7 GB). Fine fallback.
+- **Strongest reasoning in reach, but not on this card yet: Qwen3.8-27B**
+  (dense, Apache 2.0, August 2026; GPQA Diamond 89.2). Its 4-bit build is
+  about 17 GB; only a 2-bit build (11-13 GB, less accurate) fits 12 GB.
+- **GLM:** even GLM 5.3 Flash, the small version of what Javi uses through
+  NanoGPT, is a 320B-parameter MoE (about 180 GB at 4-bit), far beyond the
+  PC. Keep using GLM through NanoGPT when a job needs more than the PC can
+  give (it costs credits). The small GLM-4.7-Flash (30B MoE, January 2026) is in the same
+  weight class as Qwen3.6-35B-A3B and older, so Qwen is the better pick.
+- **Not Qwen3.7-Plus:** an earlier version of this page suggested it, but
+  it's a large model, not one for a 12 GB card.
+- Long agent runs (past about 20 turns) overflow the card at full context:
   summarize and start fresh.
 
 ## Images
@@ -97,7 +106,9 @@ PC. Measure before relying on them, and write the real numbers in here.
 
 ## Sources
 
-- SpecPicks, Qwen3.7-Plus vs Gemma 4 12B for local agents on 12 GB (updated 2026-10-13)
+- SpecPicks, Qwen 3.6 35B-A3B on an RTX 3060 12GB (updated 2026-10-16)
+- NYU Shanghai RITS, Qwen3.8-27B on one consumer GPU
+- MindStudio, running GLM 5.3 Flash locally (2026-08-27)
 - ModelFit, best models for the RTX 3060 (updated 2026-11-30)
 - ToolCenter, UGI leaderboard review (2026-09-20)
 - InsiderLLM, local AI video generation (updated 2026-12-02)
