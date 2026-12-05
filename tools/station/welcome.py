@@ -190,25 +190,25 @@ def step_github(state: dict) -> bool:
 def step_claude(state: dict) -> bool:
     say(
         """
-        Now Jarvis needs its own Claude login (your Claude account, but its own
+        Now Bosun needs its own Claude login (your Claude account, but its own
         session in its own cabin). Claude Code will open below:
 
           - pick any text style
           - choose your Claude account (subscription) and sign in; it shows a
             link, open it, then paste the code back
           - say yes to trusting the folder, and accept the "bypass permissions"
-            warning: Jarvis's limits come from the operating system walls instead
+            warning: Bosun's limits come from the operating system walls instead
           - when you see the prompt box, type /exit
         """
     )
-    pause("Press Enter to start Claude Code as Jarvis.")
+    pause("Press Enter to start Claude Code as Bosun.")
     sh(
         [
             "sudo", "-u", "jarvis", "-H", f"{SW}/bash", "-c",
             f"cd /var/lib/jarvis/work && {SW}/claude --settings /etc/station/jarvis-settings.json --permission-mode bypassPermissions",
         ]
     )
-    say("Installing the Discord connection for Jarvis...")
+    say("Installing the Discord connection for Bosun...")
     install = ["sudo", "-u", "jarvis", "-H", f"{SW}/claude", "plugin", "install", "discord@claude-plugins-official"]
     if sh(install).returncode != 0:
         sh(["sudo", "-u", "jarvis", "-H", f"{SW}/claude", "plugin", "marketplace", "add", "anthropics/claude-plugins-official"])
@@ -368,7 +368,7 @@ def step_discord(state: dict) -> bool:
     if not (have_token and yes("A bot token is already saved. Keep using it?")):
         say(
             """
-            Jarvis talks to you through a Discord bot that only you can message.
+            Bosun talks to you through a Discord bot that only you can message.
 
               1. Open https://discord.com/developers/applications > New Application,
                  name it "station" (a placeholder: the keeper picks its own name).
@@ -399,22 +399,22 @@ def step_discord(state: dict) -> bool:
         if not yes("Fixed that? Check again?"):
             return False
     sh(["sudo", f"{SW}/systemctl", "restart", "jarvis.service"])
-    say("Jarvis is starting (about 20 seconds)...")
+    say("Bosun is starting (about 20 seconds)...")
     time.sleep(20)
     say("Now DM your bot on Discord (say hi). It answers with a pairing code.")
     code = ask("Type the pairing code here:").lower()
     if not re.fullmatch(r"[0-9a-f]{6}", code):
         say("That code doesn't look right: it's 6 letters and numbers, like 2fb615. Run `station welcome` again to retry.")
         return False
-    # Pairing is done here, not by asking Jarvis: who may talk to it is a wall
+    # Pairing is done here, not by asking Bosun: who may talk to it is a wall
     # it can't move (and a Discord message must never talk it into moving it).
     if sh(["sudo", f"{SW}/station-discord-pair", code]).returncode != 0:
         return False
-    return yes("The bot said \"Paired!\"? Now DM it something. Did Jarvis answer?")
+    return yes("The bot said \"Paired!\"? Now DM it something. Did Bosun answer?")
 
 
 def step_selftest(state: dict) -> bool:
-    say("Checking that Jarvis can work inside its walls...")
+    say("Checking that Bosun can work inside its walls...")
     marker = "/var/lib/jarvis/work/.selftest"
     sh(["sudo", "-u", "jarvis", f"{SW}/rm", "-f", marker])
     prompt = (
@@ -425,12 +425,12 @@ def step_selftest(state: dict) -> bool:
     sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "Enter"])
     for _ in range(45):
         if sh(["sudo", "-u", "jarvis", f"{SW}/test", "-s", marker]).returncode == 0:
-            say("Self-test passed: Jarvis can run commands in its sandbox.")
+            say("Self-test passed: Bosun can run commands in its sandbox.")
             return True
         time.sleep(2)
     say(
         """
-        The self-test didn't come back. Jarvis may still be busy, or its sandbox
+        The self-test didn't come back. Bosun may still be busy, or its sandbox
         can't start on this system. Look with:  sudo -u jarvis tmux -S /run/jarvis/tmux.sock attach
         (leave with Ctrl+B then D). Run `station welcome` again to retest.
         """
@@ -441,9 +441,9 @@ def step_selftest(state: dict) -> bool:
 def step_rulebook(state: dict) -> bool:
     say(
         """
-        Last step: the rulebook. It's short and says what Jarvis may and may not
+        Last step: the rulebook. It's short and says what Bosun may and may not
         do. The full text is /etc/station/RULES.md (and RULES.md in the repo).
-        In one breath: Jarvis paints freely, proposes desk changes for you to
+        In one breath: Bosun paints freely, proposes desk changes for you to
         merge, never touches the keel, Windows, your files, your passwords or
         anything outside this laptop, and stops itself at its daily budget.
         """
@@ -463,9 +463,9 @@ RUNNERS = {
     "location": ("Where the sun is", step_location),
     "tailscale": ("Reaching the station from your phone", step_tailscale),
     "github": ("GitHub and the courier", step_github),
-    "claude": ("Jarvis's Claude login", step_claude),
-    "discord": ("Jarvis on Discord", step_discord),
-    "selftest": ("Jarvis's self-test", step_selftest),
+    "claude": ("Bosun's Claude login", step_claude),
+    "discord": ("Bosun on Discord", step_discord),
+    "selftest": ("Bosun's self-test", step_selftest),
     "rulebook": ("Signing the rulebook", step_rulebook),
 }
 

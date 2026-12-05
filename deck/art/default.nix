@@ -1,5 +1,5 @@
 # The three watch wallpapers, drawn as SVG and rendered to 1920x1080 PNGs.
-# Jarvis may paint its own versions into the paint locker; these are the
+# Bosun may paint its own versions into the paint locker; these are the
 # defaults it falls back to.
 {
   runCommand,

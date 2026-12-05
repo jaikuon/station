@@ -120,7 +120,7 @@ def _can_flip() -> bool:
 
 def cmd_freeze(args) -> int:
     if not _can_flip():
-        c.die("Only Javi or Jarvis can freeze the station.")
+        c.die("Only Javi or Bosun can freeze the station.")
     until = None
     if args.until:
         try:
@@ -143,7 +143,7 @@ def cmd_freeze(args) -> int:
 
 def cmd_thaw(args) -> int:
     if not _can_flip():
-        c.die("Only Javi or Jarvis can thaw the station.")
+        c.die("Only Javi or Bosun can thaw the station.")
     try:
         (c.FLAGS / "freeze.json").unlink()
         print("Thawed. Merged changes will apply again.")
@@ -191,7 +191,7 @@ def cmd_status(args) -> int:
             text, cls, tip = f"{anchor} !", "rolledback", f"Rolled back {s['rollback']['rev'][:9]}: {s['rollback']['detail']}"
         else:
             text, cls, tip = anchor, "ok", "All quiet."
-        tip += f"\nJarvis: {s['jarvis']}"
+        tip += f"\nBosun: {s['jarvis']}"
         if s["applied"]:
             tip += f"\nRunning {s['applied'][:9]}"
         print(json.dumps({"text": text, "tooltip": tip, "class": cls}))
@@ -202,7 +202,7 @@ def cmd_status(args) -> int:
     print("The station")
     print(f"  running commit : {(s['applied'] or 'unknown')[:12]}  (applied {s['applied_at'] or '-'})")
     print(f"  last checked   : {s['last_check'] or 'never'}")
-    print(f"  Jarvis         : {s['jarvis']}")
+    print(f"  Bosun         : {s['jarvis']}")
     if s["waiting"] == "first-watch":
         print("  first watch    : not pushed to GitHub yet (run the welcome again)")
     if s["frozen"]:

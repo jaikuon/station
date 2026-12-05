@@ -44,7 +44,7 @@ in
       "/var/log" = sub "@log" // {
         neededForBoot = true;
       };
-      # Jarvis's cabin: its notes, logbook and Claude Code state.
+      # Bosun's cabin: its notes, logbook and Claude Code state.
       "/var/lib/jarvis" = sub "@jarvis";
 
       "/boot" = {
@@ -73,7 +73,7 @@ in
       memoryPercent = 50;
     };
 
-    # Snapshots of the captain's files and of Jarvis's cabin.
+    # Snapshots of the captain's files and of Bosun's cabin.
     # The system itself is covered by NixOS generations.
     services.snapper.configs = {
       home = timeline [ config.station.captain ] // {

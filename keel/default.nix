@@ -1,5 +1,5 @@
 # The keel: everything that runs as root or decides who may do what.
-# Jarvis can't propose changes to anything under keel/, hosts/, tools/,
+# Bosun can't propose changes to anything under keel/, hosts/, tools/,
 # agent/, install/, .github/, flake.nix, flake.lock or RULES.md. Changes here
 # reach the laptop only after Javi approves them on the laptop itself
 # (`sudo station approve`), so someone holding his GitHub login still can't
@@ -123,9 +123,9 @@ in
 
     systemd.tmpfiles.rules = [
       "d /var/lib/station 0755 root root -"
-      # freeze switch: Javi and Jarvis may both flip it
+      # freeze switch: Javi and Bosun may both flip it
       "d /var/lib/station/flags 2775 root station -"
-      # notes from the system to Jarvis (missed shutdowns, held changes, rollbacks)
+      # notes from the system to Bosun (missed shutdowns, held changes, rollbacks)
       "d /var/lib/station/notes 2770 root station -"
     ];
   };

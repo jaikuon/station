@@ -1,5 +1,5 @@
 # The deck: Javi's desktop and apps, as home-manager config for `javi`.
-# Jarvis may propose changes to anything in deck/. Deck code runs as Javi,
+# Bosun may propose changes to anything in deck/. Deck code runs as Javi,
 # never as root, and can't change NixOS settings (home-manager keeps the two
 # apart), so a deck change can't reach the keel.
 {

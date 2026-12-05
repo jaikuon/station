@@ -12,7 +12,7 @@
   services.upower.enable = true;
   services.fwupd.enable = true; # tells you about firmware updates; never installs them by itself
 
-  # Lid: on battery, sleep. Plugged in, keep running so Jarvis can keep watch
+  # Lid: on battery, sleep. Plugged in, keep running so Bosun can keep watch
   # with the lid closed.
   services.logind.settings.Login = {
     HandleLidSwitch = "suspend";

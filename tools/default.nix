@@ -61,7 +61,7 @@ python3Packages.buildPythonApplication {
   ];
 
   meta = {
-    description = "Look after the station: deploys, the courier, the Three Watches, Jarvis's bells";
+    description = "Look after the station: deploys, the courier, the Three Watches, Bosun's bells";
     mainProgram = "station";
   };
 }

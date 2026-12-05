@@ -60,10 +60,10 @@ def build_parser() -> argparse.ArgumentParser:
     st = psub.add_parser("status", help="the current watch")
     st.add_argument("--waybar", action="store_true", help=argparse.SUPPRESS)
 
-    s = sub.add_parser("bell", help="(system) ring a watch bell for Jarvis")
+    s = sub.add_parser("bell", help="(system) ring a watch bell for Bosun")
     s.add_argument("name")
 
-    s = sub.add_parser("usage", help="how much of the Claude plan Jarvis used")
+    s = sub.add_parser("usage", help="how much of the Claude plan Bosun used")
     s.add_argument("--date")
     s.add_argument("--json", action="store_true")
 

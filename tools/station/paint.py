@@ -1,6 +1,6 @@
 """`station paint`: the Three Watches.
 
-Reads the paint locker (Jarvis's colours, words and wallpapers), checks every
+Reads the paint locker (Bosun's colours, words and wallpapers), checks every
 value, works out which watch it is from sunrise and sunset, and writes small
 colour files that niri, the bar, the terminal, the launcher, notifications and
 the lock screen include. Nothing from the paint locker reaches the desktop
