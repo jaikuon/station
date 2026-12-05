@@ -7,14 +7,15 @@
 #   1. Makes sure Windows isn't encrypted (and turns device encryption off if it is)
 #   2. Checks whether a school or work account manages this laptop
 #   3. Turns off hibernation and Fast Startup (needed for sharing the laptop with Linux)
-#   4. Shrinks C: to 80 GB, which leaves the rest empty for the station
+#   4. Shrinks C: to 100 GB, which leaves the rest empty for the station
+#      (if Windows can't, because its own bookkeeping is in the way, the installer does it from the USB)
 #   5. Downloads and checks the NixOS installer, and downloads Rufus to write it
 # It never deletes your files. If something isn't right, it stops and says why.
 # Safe to run again: steps that are already done just say OK.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$TargetGB = 80
+$TargetGB = 100
 $IsoUrl = 'https://channels.nixos.org/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso'
 $Dest = Join-Path $env:USERPROFILE 'Downloads\station'
 $Receipt = Join-Path $Dest 'prep-receipt.txt'
@@ -63,15 +64,7 @@ function Remove-RestorePoints {
         Info "Restore points removed: $($copies.Count)"
     } catch { Info 'Restore points: none removed' }
 }
-# The page file can't move while Windows runs, so it's paused for one restart and put back after the shrink.
-function Suspend-Pagefile {
-    if (-not (Test-Path $PagefileMark)) {
-        $current = [Microsoft.Win32.Registry]::GetValue($MemoryKey, 'PagingFiles', $null)
-        if (-not $current) { $current = @('?:\pagefile.sys') }
-        Set-Content -Path $PagefileMark -Value $current
-    }
-    [Microsoft.Win32.Registry]::SetValue($MemoryKey, 'PagingFiles', [string[]]@(), [Microsoft.Win32.RegistryValueKind]::MultiString)
-}
+# An earlier version of this script paused the page file for the shrink. This puts it back.
 function Resume-Pagefile {
     if (-not (Test-Path $PagefileMark)) { return }
     $saved = [string[]]@(Get-Content -Path $PagefileMark | Where-Object { $_ })
@@ -141,6 +134,7 @@ $vol = Get-Volume -DriveLetter C
 $sizeGB = [math]::Round($part.Size / 1GB)
 $usedGB = [math]::Round(($vol.Size - $vol.SizeRemaining) / 1GB)
 Info "C: is $sizeGB GB, with $usedGB GB used"
+$shrinkLater = $false
 if ($sizeGB -le $TargetGB + 1) {
     Info 'C: is already small enough: OK'
 } else {
@@ -160,20 +154,25 @@ if ($sizeGB -le $TargetGB + 1) {
         $asked = Get-Date
         $floor = Get-ShrinkFloor
     }
-    if ($floor -gt $target) {
+    if ($floor -le $target) {
+        Resize-Partition -DriveLetter C -Size $target
+        Info "C: is now $TargetGB GB. The rest of the drive is empty space for the station."
+    } else {
+        # Some of what's in the way (like the file system's own index) can't move while Windows runs.
+        # From the USB nothing is locked, so the installer shrinks C: there instead.
         $blocker = Get-ShrinkBlocker $asked
-        if ($blocker -match 'pagefile\.sys|swapfile\.sys') {
-            Suspend-Pagefile
-            Stop-Prep "Windows's page file is in the way. It's paused now and comes back on by itself when prep finishes. Restart Windows and run this again."
-        }
-        if (-not $blocker) { $blocker = "Windows didn't say which file" }
-        Stop-Prep ("Windows can still only shrink C: to {0} GB. In the way: {1}. Restart Windows and run this again; if it stops here a second time, send Claude a photo of this screen." -f [math]::Ceiling($floor / 1GB), $blocker)
+        if (-not $blocker) { $blocker = 'a file it did not name' }
+        Warn "Windows can't move $blocker while it's running, so C: stays $sizeGB GB for now."
+        Warn "That's fine: the station's installer shrinks it to $TargetGB GB from the USB, where nothing is locked."
+        $shrinkLater = $true
     }
-    Resize-Partition -DriveLetter C -Size $target
-    Info "C: is now $TargetGB GB. The rest of the drive is empty space for the station."
 }
 Resume-Pagefile
-$notes += "C: size: $TargetGB GB target"
+if ($shrinkLater) {
+    $notes += "C: $sizeGB GB; the installer shrinks it to $TargetGB GB (in the way in Windows: $blocker)"
+} else {
+    $notes += "C: size: $TargetGB GB target"
+}
 
 # --- 5. Downloads -------------------------------------------------------------------------
 Say '5/5  Downloading the NixOS installer and Rufus'
@@ -205,5 +204,6 @@ Get-Volume | Where-Object { $_.DriveType -eq 'Removable' -and $_.DriveLetter } |
 $notes | Set-Content -Path $Receipt
 Say 'Prep finished.'
 Info "Downloads are in $Dest"
+if ($shrinkLater) { Info "C: is still $sizeGB GB. The installer shrinks it to $TargetGB GB before it adds the station." }
 Info 'Next, in the checklist: write the installer with Rufus onto the games drive (DD mode), then the BIOS steps.'
 Start-Process explorer.exe $Dest
