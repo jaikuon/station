@@ -335,7 +335,8 @@ def cmd_propose(args) -> int:
             receipt = c.read_json(receipt_path, {}) or {}
             if receipt.get("status") == "delivered":
                 print(f"Delivered to {receipt.get('branch')}.")
-                print(f"Open this to create the pull request:\n{receipt.get('url')}")
+                if not meta["first_watch"]:  # the first watch goes straight to main
+                    print(f"Open this to create the pull request:\n{receipt.get('url')}")
                 return 0
             print(f"Not delivered ({receipt.get('status')}): {receipt.get('reason')}")
             return 1
