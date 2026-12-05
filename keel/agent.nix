@@ -107,6 +107,18 @@ let
     '';
   };
 
+  # Pairing Javi's Discord account with the bot (install/discord-pair.sh).
+  # Who may talk to Jarvis is a wall Jarvis can't move, so this runs from
+  # Javi's terminal with sudo, never through Jarvis.
+  discordPair = pkgs.writeShellApplication {
+    name = "station-discord-pair";
+    runtimeInputs = [
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ../install/discord-pair.sh);
+  };
+
   launcher = pkgs.writeShellScript "jarvis-launch" ''
     set -euo pipefail
     cd ${home}/work
@@ -204,6 +216,7 @@ in
       pkgs.claude-code
       pkgs.bun
       pkgs.tmux
+      discordPair
     ];
 
     environment.etc = {

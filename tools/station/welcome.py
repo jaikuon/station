@@ -402,15 +402,15 @@ def step_discord(state: dict) -> bool:
     say("Jarvis is starting (about 20 seconds)...")
     time.sleep(20)
     say("Now DM your bot on Discord (say hi). It answers with a pairing code.")
-    code = ask("Type the pairing code here:")
-    if not code.isalnum():
-        say("That code doesn't look right. Run `station welcome` again to retry.")
+    code = ask("Type the pairing code here:").lower()
+    if not re.fullmatch(r"[0-9a-f]{6}", code):
+        say("That code doesn't look right: it's 6 letters and numbers, like 2fb615. Run `station welcome` again to retry.")
         return False
-    for line in (f"/discord:access pair {code}", "/discord:access policy allowlist"):
-        sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "-l", line])
-        sh(["sudo", "-u", "jarvis", f"{SW}/tmux", "-S", SOCKET, "send-keys", "-t", "jarvis", "Enter"])
-        time.sleep(4)
-    return yes("Send the bot another message. Did Jarvis answer?")
+    # Pairing is done here, not by asking Jarvis: who may talk to it is a wall
+    # it can't move (and a Discord message must never talk it into moving it).
+    if sh(["sudo", f"{SW}/station-discord-pair", code]).returncode != 0:
+        return False
+    return yes("The bot said \"Paired!\"? Now DM it something. Did Jarvis answer?")
 
 
 def step_selftest(state: dict) -> bool:

@@ -4,6 +4,9 @@
 # Who may talk to the keeper is a wall the keeper itself can't move, so the
 # pairing happens here, from your terminal, not by asking the keeper. DM the
 # bot first: it answers with a 6-character code. Then run, on the station:
+#   sudo station-discord-pair <code>
+# (the welcome's Discord step does this for you), or, on a station that
+# doesn't have that command yet:
 #   curl -fsSL https://raw.githubusercontent.com/jaikuon/station/main/install/discord-pair.sh | sudo bash -s <code>
 #
 # It adds your Discord account to the bot's allowlist, switches the bot to
@@ -20,8 +23,8 @@ die() {
   exit 1
 }
 
-[ "$(id -u)" = 0 ] || die "Run it with sudo (see the command at the top of the checklist)."
-[[ "$CODE" =~ ^[0-9a-f]{6}$ ]] || die "Give it the 6-character code the bot sent you, after 'bash -s', like:  ... | sudo bash -s 2fb615"
+[ "$(id -u)" = 0 ] || die "Run it with sudo."
+[[ "$CODE" =~ ^[0-9a-f]{6}$ ]] || die "Give it the 6-character code the bot sent you, like 2fb615."
 [ -f "$ACCESS" ] || die "No pairing is waiting: DM the bot first. It answers with a code."
 
 now_ms=$(($(date +%s) * 1000))
